@@ -1,0 +1,15 @@
+# Files that should never be copied into the Docker image.
+.git
+.gitignore
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+staticfiles/
+.DS_Store
+*.docx
+~$*
+# Documentation images are not needed inside the image.
+docs/

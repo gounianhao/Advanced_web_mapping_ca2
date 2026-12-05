@@ -1,0 +1,240 @@
+/*
+ * Meet Halfway - custom styles on top of Bootstrap 5.
+ * Layout: navbar on top, then sidebar + map filling the rest of the screen.
+ */
+
+/* ---- Colours shared by the map markers and the legend -------------------- */
+:root {
+  --venue-cafe: #b45309;        /* amber */
+  --venue-restaurant: #1d4ed8;  /* blue */
+  --venue-pub: #7e22ce;         /* purple */
+}
+
+/* ---- Full-height page ---------------------------------------------------- */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;   /* fallback for older browsers */
+  height: 100dvh;  /* "dynamic" height: correct on phones with moving address bars */
+}
+
+.app-main {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;   /* lets the children scroll instead of growing the page */
+}
+
+.app-main:focus {
+  outline: none;   /* focused only by the skip link; no box needed */
+}
+
+/* ---- Skip link (visible only when focused with the keyboard) ------------- */
+.skip-link:focus {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border: 2px solid var(--bs-primary);
+  border-radius: var(--bs-border-radius);
+}
+
+/* ---- Sidebar + map --------------------------------------------------------- */
+.app-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+/* On large screens the sidebar is a fixed-width column next to the map.
+   On smaller screens Bootstrap's offcanvas-lg turns it into a slide-in panel. */
+@media (min-width: 992px) {
+  .app-sidebar {
+    flex: 0 0 22rem;
+    overflow-y: auto;
+    border-right: 1px solid var(--bs-border-color);
+    background-color: var(--bs-body-bg);
+  }
+}
+
+.app-map-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#map {
+  position: absolute;
+  inset: 0;
+}
+
+/* Clear focus ring when the map is focused with the keyboard (WCAG 2.4.7). */
+.leaflet-container:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: -3px;
+}
+
+/* ---- Venue legend and popups --------------------------------------------- */
+.legend-dot {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.1rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.legend-dot.venue-cafe { background-color: var(--venue-cafe); }
+.legend-dot.venue-restaurant { background-color: var(--venue-restaurant); }
+.legend-dot.venue-pub { background-color: var(--venue-pub); }
+
+.venue-popup {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 11rem;
+  font-size: 0.875rem;
+}
+
+/* ---- Pages without the map (log in, register) ----------------------------- */
+.app-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+/* ---- Messages after logging in, registering, ... -------------------------- */
+.app-messages {
+  position: fixed;
+  top: 4rem;
+  right: 1rem;
+  z-index: 1100;
+  width: min(24rem, calc(100% - 2rem));
+}
+
+/* ---- Friends, meeting point and places on the map ------------------------- */
+.friend-marker,
+.meeting-marker,
+.place-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.friend-marker {
+  color: #fff;
+  font-size: 0.8rem;
+  cursor: grab;
+}
+
+.meeting-marker {
+  background-color: #212529;
+  color: #ffc107;
+  font-size: 1.05rem;
+}
+
+.place-marker {
+  background-color: #fff;
+  color: #212529;
+  font-size: 0.75rem;
+  border-color: var(--venue-cafe);
+}
+
+.place-marker.place-restaurant { border-color: var(--venue-restaurant); }
+.place-marker.place-pub { border-color: var(--venue-pub); }
+
+/* Keyboard focus on a marker */
+.leaflet-marker-icon:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.map-popup {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 10rem;
+  font-size: 0.875rem;
+}
+
+/* While choosing a friend's location on the map */
+.leaflet-container.is-picking,
+.leaflet-container.is-picking .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.map-hint {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 1000;
+  max-width: calc(100% - 8rem);
+  padding: 0.4rem 0.8rem;
+  transform: translateX(-50%);
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-primary);
+  border-radius: var(--bs-border-radius);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* ---- Sidebar lists and legend --------------------------------------------- */
+.friend-dot {
+  flex: 0 0 auto;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+
+.legend-friend,
+.legend-meeting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.legend-friend { background-color: #c2185b; color: #fff; }
+.legend-meeting { background-color: #212529; color: #ffc107; }
+
+.legend-line {
+  display: inline-block;
+  width: 1.1rem;
+  border-top: 3px dashed #1565c0;
+}
+
+.legend-area,
+.legend-search {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.8rem;
+}
+
+.legend-area { background-color: rgba(13, 110, 253, 0.15); border: 2px solid #0d6efd; }
+.legend-search { background-color: rgba(25, 135, 84, 0.12); border: 2px dashed #198754; border-radius: 50%; }
