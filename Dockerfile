@@ -8,14 +8,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# GeoDjango needs the GDAL, GEOS and PROJ system libraries.
+# GeoDjango needs the GDAL, GEOS and PROJ shared libraries; gdal-bin brings all
+# three. Django loads them at run time and never compiles against them, so the
+# much larger -dev header packages are left out.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         binutils \
         gdal-bin \
-        libgdal-dev \
-        libgeos-dev \
-        libproj-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python packages first so this layer is cached between code changes.

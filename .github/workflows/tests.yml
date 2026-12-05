@@ -1,0 +1,53 @@
+# Runs the test suite on GitHub for every push and pull request, against the
+# same PostGIS image the app uses in Docker.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: meet_halfway
+          POSTGRES_USER: meet_halfway
+          POSTGRES_PASSWORD: meet_halfway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meet_halfway -d meet_halfway"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Only for this test run. It must not start with "change-me", which
+      # settings.py refuses when DEBUG is off.
+      DJANGO_SECRET_KEY: ci-only-secret-key-0123456789
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: meet_halfway
+      POSTGRES_USER: meet_halfway
+      POSTGRES_PASSWORD: meet_halfway
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install GDAL, GEOS and PROJ for GeoDjango
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends gdal-bin
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Run the tests
+        run: pytest

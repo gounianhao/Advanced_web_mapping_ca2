@@ -1,0 +1,11 @@
+# Meet Halfway - HTTPS front door (server only, see docker-compose.prod.yml)
+#
+# Caddy gets and renews a free Let's Encrypt certificate for SITE_DOMAIN,
+# redirects http:// to https:// and passes every request to Nginx on the
+# private network. It sets X-Forwarded-For and X-Forwarded-Proto, which Nginx
+# hands on to Django.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy nginx:80
+}

@@ -13,3 +13,5 @@ staticfiles/
 ~$*
 # Documentation images are not needed inside the image.
 docs/
+# Continuous integration settings are only used on GitHub.
+.github/

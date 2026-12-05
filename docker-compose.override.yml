@@ -1,0 +1,15 @@
+# Meet Halfway - development settings
+#
+# Compose reads this file automatically next to docker-compose.yml, so on your
+# own computer the web container runs the code from this folder instead of the
+# copy baked into the image. Tests and makemigrations see your edits straight
+# away; run "docker compose restart web" to reload gunicorn and collect the
+# static files again.
+#
+# Production names its files with -f (see docker/deploy.sh), so this file is
+# never used on the server.
+
+services:
+  web:
+    volumes:
+      - .:/app

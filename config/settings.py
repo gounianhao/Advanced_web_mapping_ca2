@@ -138,6 +138,10 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"  # filled by "manage.py collectstatic"
 
+# Name of the service worker's cache. docker/deploy.sh sets it to the git
+# commit, so each deploy makes browsers drop the files they cached before.
+PWA_CACHE_VERSION = env("PWA_CACHE_VERSION", "dev")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
@@ -224,8 +228,9 @@ REST_FRAMEWORK = {
         "user": "300/min",
         "geocode": "30/min",
     },
-    # Requests arrive through Nginx, so the client's address is in X-Forwarded-For.
-    "NUM_PROXIES": 1,
+    # The client's address is in X-Forwarded-For. Locally there is one proxy
+    # (Nginx); on the server Caddy sits in front of Nginx, so .env sets 2.
+    "NUM_PROXIES": int(env("DRF_NUM_PROXIES", "1")),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
@@ -273,7 +278,7 @@ NOMINATIM_URL = env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search
 # Nominatim's usage policy asks every app to identify itself.
 NOMINATIM_USER_AGENT = env(
     "NOMINATIM_USER_AGENT",
-    "MeetHalfway/1.0 (+https://github.com/gounianhao/Advanced_Web_Mapping_CA1)",
+    "MeetHalfway/2.0 (+https://github.com/gounianhao/Advanced_web_mapping_ca2)",
 )
 NOMINATIM_TIMEOUT_S = 8
 NOMINATIM_MIN_INTERVAL_S = 1          # at most one request per second for the whole app

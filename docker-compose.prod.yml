@@ -1,0 +1,40 @@
+# Meet Halfway - server additions
+#
+# Used together with docker-compose.yml on the cloud server (see docker/deploy.sh):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+#   caddy   HTTPS for SITE_DOMAIN (free certificate), the only public container
+#   nginx   no longer published; Caddy reaches it on the private network
+#
+# The server's .env sets SITE_DOMAIN, the HTTPS-only Django settings and
+# DRF_NUM_PROXIES=2 (Caddy and Nginx both sit in front of Django).
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"     # only redirects to https://
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates live here, so a restart doesn't ask Let's Encrypt again.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      meetnet:
+        ipv4_address: ${DOCKER_SUBNET_PREFIX:-172.28.0}.50
+
+  nginx:
+    # Remove the public port from docker-compose.yml: only Caddy is reachable.
+    ports: !reset []
+
+volumes:
+  caddy_data:
+  caddy_config:
