@@ -19,6 +19,9 @@
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     referrerPolicy: "strict-origin-when-cross-origin",
+    // Ask for tiles with CORS, so the service worker can see and save the real
+    // image instead of an "opaque" response the browser counts as several MB.
+    crossOrigin: "anonymous",
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);

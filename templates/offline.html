@@ -1,0 +1,20 @@
+{% load static %}<!doctype html>
+{# Saved by the service worker when it installs, and shown when a page isn't saved and there is no connection. #}
+{# It doesn't extend base.html: that page loads Bootstrap from the CDN, which may not be saved. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#212529">
+  <title>Offline · Meet Halfway</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="offline-page">
+  <main class="offline-card">
+    <img src="{% static 'icons/icon.svg' %}" alt="" width="96" height="96">
+    <h1>You're offline</h1>
+    <p>Meet Halfway will work again when you reconnect.</p>
+    <a href="{% url 'meetups:map' %}">Try again</a>
+  </main>
+</body>
+</html>

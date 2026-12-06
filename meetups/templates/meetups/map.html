@@ -55,12 +55,12 @@
             <div id="group-picker" class="input-group input-group-sm d-none">
               <label class="visually-hidden" for="group-select">Choose a group</label>
               <select id="group-select" class="form-select"></select>
-              <button id="group-delete" class="btn btn-outline-danger" type="button"
+              <button id="group-delete" class="btn btn-outline-danger needs-network" type="button"
                       title="Delete this group" aria-label="Delete this group">
                 <i class="bi bi-trash" aria-hidden="true"></i>
               </button>
             </div>
-            <form id="group-form" class="input-group input-group-sm mt-2">
+            <form id="group-form" class="input-group input-group-sm mt-2 needs-network">
               <label class="visually-hidden" for="group-name">New group name</label>
               <input id="group-name" class="form-control" maxlength="100" required
                      placeholder="New group, e.g. Friday coffee" autocomplete="off">
@@ -81,7 +81,7 @@
                 No friends yet. Add at least two to find a meeting point.
               </p>
 
-              <form id="friend-form" class="border rounded p-2 bg-body-tertiary" novalidate>
+              <form id="friend-form" class="border rounded p-2 bg-body-tertiary needs-network" novalidate>
                 <label for="friend-name" class="form-label small mb-1">Friend's name</label>
                 <input id="friend-name" class="form-control form-control-sm mb-2" maxlength="60"
                        autocomplete="off" placeholder="e.g. Aoife">
@@ -135,11 +135,11 @@
                   <label for="radius" class="form-label mb-0">
                     Within <output id="radius-value" for="radius">300 m</output>
                   </label>
-                  <input type="range" class="form-range" id="radius" step="50">
+                  <input type="range" class="form-range needs-network" id="radius" step="50">
                 </div>
                 <div class="col-5">
                   <label for="category" class="form-label mb-1">Type</label>
-                  <select id="category" class="form-select form-select-sm">
+                  <select id="category" class="form-select form-select-sm needs-network">
                     {% for value, label in venue_categories %}
                       <option value="{{ value }}">{{ label }}s</option>
                     {% endfor %}

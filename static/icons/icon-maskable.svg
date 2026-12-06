@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Meet Halfway, maskable version: safe zone is the central 80% -->
+  <rect width="512" height="512" fill="#212529"/>
+  <g transform="translate(256 256) scale(0.7) translate(-256 -290)"><polygon points="256.0,84.0 276.0,140.5 335.9,142.0 288.3,178.5 305.4,236.0 256.0,202.0 206.6,236.0 223.7,178.5 176.1,142.0 236.0,140.5" fill="#ffc107"/><g fill="#ffffff"><circle cx="146" cy="306" r="46"/><path d="M62 452c0-62 38-96 84-96s84 34 84 96z"/><circle cx="366" cy="306" r="46"/><path d="M282 452c0-62 38-96 84-96s84 34 84 96z"/></g></g>
+</svg>

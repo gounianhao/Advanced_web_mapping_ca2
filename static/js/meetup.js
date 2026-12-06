@@ -208,6 +208,11 @@
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch (error) {
+      // fetch() only throws when no answer came back: either the device is
+      // offline (and the service worker had nothing saved) or the server is down.
+      if (error instanceof TypeError && !navigator.onLine) {
+        throw new ApiError("You're offline. Try again when you're connected.");
+      }
       throw new ApiError("Can't reach the server. Check your connection and try again.");
     }
     if (response.status === 204) return null;
