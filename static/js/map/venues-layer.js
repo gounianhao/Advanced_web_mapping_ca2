@@ -5,16 +5,12 @@
  * GET /api/venues/?in_bbox=..., reloads them when the map is moved, and
  * groups nearby markers into clusters when zoomed out.
  */
-(function () {
-  "use strict";
 
-  const map = window.MeetHalfway.map;
-  const config = window.MeetHalfway.config;
-  const statusEl = document.getElementById("venue-status");
-
+/** Add the venue layer to the map. Returns the cluster group, for the layer switcher. */
+export function addVenueLayer(map, { url, statusElement }) {
   // Marker colours come from the CSS variables, so the map and the legend always match.
   const css = getComputedStyle(document.documentElement);
-  const COLOURS = {
+  const colours = {
     cafe: css.getPropertyValue("--venue-cafe").trim(),
     restaurant: css.getPropertyValue("--venue-restaurant").trim(),
     pub: css.getPropertyValue("--venue-pub").trim(),
@@ -33,42 +29,7 @@
   let moveTimer = null;
 
   function setStatus(text) {
-    statusEl.textContent = text;
-  }
-
-  /** Popup content built with DOM methods (textContent), so venue names can't inject HTML. */
-  function popupContent(props) {
-    const box = document.createElement("div");
-    box.className = "venue-popup";
-
-    const title = document.createElement("strong");
-    title.textContent = props.name;
-    box.append(title);
-
-    const kind = document.createElement("div");
-    kind.className = "text-body-secondary";
-    kind.textContent = props.cuisine ? `${props.category_label} · ${props.cuisine}` : props.category_label;
-    box.append(kind);
-
-    for (const [icon, text] of [["bi-geo-alt", props.address], ["bi-clock", props.opening_hours]]) {
-      if (!text) continue;
-      const line = document.createElement("div");
-      const i = document.createElement("i");
-      i.className = `bi ${icon} me-1`;
-      i.setAttribute("aria-hidden", "true");
-      line.append(i, document.createTextNode(text));
-      box.append(line);
-    }
-
-    if (props.website && /^https?:\/\//i.test(props.website)) {
-      const link = document.createElement("a");
-      link.href = props.website;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Website";
-      box.append(link);
-    }
-    return box;
+    statusElement.textContent = text;
   }
 
   function toMarker(feature) {
@@ -78,10 +39,10 @@
       radius: 7,
       color: "#ffffff",
       weight: 1.5,
-      fillColor: COLOURS[props.category] || "#6c757d",
+      fillColor: colours[props.category] || "#6c757d",
       fillOpacity: 0.95,
     });
-    marker.bindPopup(() => popupContent(props)); // built only when the popup is opened
+    marker.bindPopup(() => venuePopup(props)); // built only when the popup is opened
     return marker;
   }
 
@@ -101,7 +62,7 @@
     setStatus("Loading venues…");
 
     try {
-      const response = await fetch(`${config.urls.venues}?in_bbox=${bbox}`, {
+      const response = await fetch(`${url}?in_bbox=${bbox}`, {
         headers: { Accept: "application/json" },
         signal: request.signal,
       });
@@ -128,8 +89,40 @@
   });
 
   loadVenues();
+  return clusters;
+}
 
-  // Shared with meetup.js: the layer (for the layer switcher) and the popup builder.
-  window.MeetHalfway.venueLayer = clusters;
-  window.MeetHalfway.venuePopup = popupContent;
-})();
+/** Popup content built with DOM methods (textContent), so venue names can't inject HTML. */
+export function venuePopup(props) {
+  const box = document.createElement("div");
+  box.className = "venue-popup";
+
+  const title = document.createElement("strong");
+  title.textContent = props.name;
+  box.append(title);
+
+  const kind = document.createElement("div");
+  kind.className = "text-body-secondary";
+  kind.textContent = props.cuisine ? `${props.category_label} · ${props.cuisine}` : props.category_label;
+  box.append(kind);
+
+  for (const [icon, text] of [["bi-geo-alt", props.address], ["bi-clock", props.opening_hours]]) {
+    if (!text) continue;
+    const line = document.createElement("div");
+    const i = document.createElement("i");
+    i.className = `bi ${icon} me-1`;
+    i.setAttribute("aria-hidden", "true");
+    line.append(i, document.createTextNode(text));
+    box.append(line);
+  }
+
+  if (props.website && /^https?:\/\//i.test(props.website)) {
+    const link = document.createElement("a");
+    link.href = props.website;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Website";
+    box.append(link);
+  }
+  return box;
+}

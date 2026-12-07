@@ -217,9 +217,6 @@
   <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
           integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr"
           crossorigin="anonymous"></script>
-  <script src="{% static 'js/map.js' %}"></script>
-  <script src="{% static 'js/venues.js' %}"></script>
-  {% if user.is_authenticated %}
-    <script src="{% static 'js/meetup.js' %}"></script>
-  {% endif %}
+  {# One ES module for the page; it imports the rest, and the planner only for logged-in users. #}
+  <script type="module" src="{% static 'js/pages/map-page.js' %}"></script>
 {% endblock %}
