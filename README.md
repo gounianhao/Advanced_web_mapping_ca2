@@ -121,15 +121,33 @@ About 2,900 cafés, restaurants and pubs in Greater Dublin from OpenStreetMap, s
 
 ## How the meeting point is found
 
-All the spatial work is done in PostGIS, in `meetups/services/spatial.py`:
+All the spatial work runs in PostGIS. The queries are GeoDjango QuerySets in
+`meetups/services/spatial.py`, with no raw SQL. A few small expressions in
+`meetups/services/expressions.py` cover the PostGIS features Django has no name for:
+`AsGeography`, `geodesic_distance`, `ConvexHull` and `KnnDistance`.
 
-- **Meeting point:** `ST_Centroid(ST_Collect(...))` of the friends, calculated in Irish Transverse Mercator (EPSG:2157) so it is in metres
-- **Lines and distances:** `ST_MakeLine` from each friend to the point and `ST_Length` on geography for metres
-- **Group area:** `ST_ConvexHull` of the friends, `ST_Area` for its size and `ST_Contains` to count the venues inside
-- **Venues nearby:** `ST_DWithin` on geography within the radius (300 m by default), nearest first, plus the `ST_Buffer` circle that was searched. If nothing is in range, the 5 nearest are found with the KNN operator `<->`
-- **Fairness score:** `100 × (1 − standard deviation / mean distance)`, from 0 to 100: Fair (75+), OK (50+) or Unfair. The venues can also be ranked by the same score
+| Step | GeoDjango | PostGIS it runs |
+|---|---|---|
+| Meeting point | `Transform(Centroid(Collect(Transform("location", 2157))), 4326)` | `ST_Transform`, `ST_Centroid`, `ST_Collect` |
+| Lines and distances | `geodesic_distance("location", point)` and a GEOS `LineString` | `ST_Distance` on geography |
+| Group area | `ConvexHull(Collect("location"))` and `Area(AsGeography(...))` | `ST_ConvexHull`, `ST_Area` |
+| Venues inside the group area | `filter(location__within=hull)` | `ST_Within` with the GiST index |
+| Venues nearby | `alias(geog=AsGeography("location")).filter(geog__dwithin=(point, D(m=radius)))` | `ST_DWithin` with the geography index |
+| Search circle | GEOS `buffer` in Irish Transverse Mercator | GEOS, the engine behind `ST_Buffer` |
+| Nearest venues, when none are in range | `order_by(KnnDistance(AsGeography("location"), point))` | the `<->` nearest neighbour operator |
+| Fairest venues | `Subquery` annotations with `Avg`, `Max` and `StdDev` | `ST_Distance`, `avg`, `max`, `stddev_pop` |
 
-Venue searches use a GiST index on `location::geography`. To see the query plan of the radius search:
+Shapes are worked out in Irish Transverse Mercator (EPSG:2157), so they are in metres.
+Distances use the geography type, which measures on the curved Earth.
+
+- **Venues nearby:** within the radius (300 m by default), nearest first. If nothing is in
+  range, the 5 nearest are shown instead.
+- **Fairness score:** `100 × (1 − standard deviation / mean distance)`, from 0 to 100: Fair (75+),
+  OK (50+) or Unfair. The venues can also be ranked by the same score.
+
+Venue searches use a GiST index on `location::geography`. `AsGeography` writes exactly that
+expression, so PostgreSQL can answer the GeoDjango query from the index. To see the query plan
+of the radius search:
 
 ```bash
 docker compose exec web python manage.py explain_venue_search
@@ -138,21 +156,25 @@ docker compose exec web python manage.py explain_venue_search
 Result for cafés within 300 m of the Spire (shortened):
 
 ```text
-Limit  (actual time=63.211..63.277 rows=27 loops=1)
-  ->  Sort  (Sort Key: st_distance(location::geography, ...), name)
-        ->  Bitmap Heap Scan on meetups_venue v  (rows=27)
+Limit  (actual time=65.554..65.580 rows=27 loops=1)
+  ->  Sort  (Sort Key: st_distance((location)::geography, ...), name)
+        ->  Bitmap Heap Scan on meetups_venue  (rows=27)
               Filter: st_dwithin((location)::geography, ..., 300)
               Rows Removed by Filter: 23
               ->  BitmapAnd
                     ->  Bitmap Index Scan on meetups_venue_location_geog_idx  (rows=111)
                           Index Cond: ((location)::geography && _st_expand(..., 300))
                     ->  Bitmap Index Scan on meetups_venue_category_df8070a2_like  (rows=1104)
-                          Index Cond: ((category)::text = ANY ('{cafe}'::text[]))
+                          Index Cond: ((category)::text = 'cafe'::text)
 ```
 
 The geography index finds the 111 venues in the box around the 300 m circle without reading the whole
 table. PostgreSQL combines that with the category index, so only 50 cafés are checked with the exact
 `ST_DWithin` distance, and 27 of them are within 300 m. The other ~2,900 venues are never read.
+
+The nearest venue search uses the same index in a different way: the plan shows
+`Index Scan using meetups_venue_location_geog_idx` with `Order By: ((location)::geography <-> ...)`,
+so PostgreSQL reads the venues nearest first and stops after 5.
 
 ## User guide
 
@@ -205,7 +227,7 @@ for visitors and 30 address searches.
   referrer policy and a cross-origin opener policy. Bootstrap and Leaflet from the CDN are checked
   with `integrity` hashes.
 - The API checks every input (coordinates inside Greater Dublin, radius, friend limits, unique names)
-  and the SQL uses parameters, never string formatting of user input.
+  and every query goes through the Django ORM, which sends values as parameters, never as SQL text.
 
 ## Tests
 

@@ -3,17 +3,19 @@ Show how PostgreSQL runs the "venues within the radius" search.
 
     docker compose exec web python manage.py explain_venue_search
 
-Runs EXPLAIN ANALYZE on the same SQL the API uses (spatial.VENUES_WITHIN_SQL).
+Runs EXPLAIN ANALYZE on the same QuerySet the API uses
+(spatial.venue_search_queryset, with the API's VENUE_SEARCH_LIMIT).
 A line such as "Index Scan using meetups_venue_location_geog_idx" (or a
 "Bitmap Index Scan" on it) shows that the GiST index on location::geography
 is used instead of reading every venue.
 """
 
+from django.conf import settings
+from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand
-from django.db import connection
 
 from meetups.models import Venue
-from meetups.services.spatial import VENUES_WITHIN_SQL
+from meetups.services import spatial
 
 
 class Command(BaseCommand):
@@ -28,14 +30,6 @@ class Command(BaseCommand):
                             choices=Venue.Category.values)
 
     def handle(self, *args, **options):
-        params = {
-            "lon": options["lon"],
-            "lat": options["lat"],
-            "radius": options["radius"],
-            "categories": [options["category"]],
-            "limit": 100,
-        }
-        with connection.cursor() as cursor:
-            cursor.execute("EXPLAIN (ANALYZE, BUFFERS) " + VENUES_WITHIN_SQL, params)
-            for (line,) in cursor.fetchall():
-                self.stdout.write(line)
+        point = Point(options["lon"], options["lat"], srid=4326)
+        venues = spatial.venue_search_queryset(point, options["radius"], [options["category"]])
+        self.stdout.write(venues[: settings.VENUE_SEARCH_LIMIT].explain(analyze=True, buffers=True))

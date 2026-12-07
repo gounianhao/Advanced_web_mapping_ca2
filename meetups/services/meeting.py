@@ -1,7 +1,7 @@
 """
 Finding a group's meeting point and the venues around it.
 
-The API views call these functions; the SQL itself is in spatial.py.
+The API views call these functions; the GeoDjango queries are in spatial.py.
 """
 
 from dataclasses import dataclass

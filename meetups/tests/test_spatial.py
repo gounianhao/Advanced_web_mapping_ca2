@@ -2,6 +2,7 @@
 
 import pytest
 from django.contrib.gis.geos import Point
+from django.db import connection
 
 from meetups.models import Venue
 from meetups.services import meeting, spatial
@@ -164,3 +165,18 @@ def test_fairest_venue_is_the_one_everyone_travels_equally_to(make_group, make_v
     # Trips of 800 m and 1200 m: mean 1000, spread 200 -> 80.
     assert search.venues[1].fairness_score == pytest.approx(80, abs=0.5)
     assert search.venues[1].longest_trip_m == pytest.approx(1200, abs=3)
+
+
+def test_venue_search_can_use_the_geography_index(make_venue):
+    # Like the real table: many cafés, only one of them near the centre. With a
+    # single row the planner would pick the category index, which here can't
+    # narrow anything down, so only the geography index is worth using.
+    make_venue(shifted(CENTRE, east_m=100))
+    for number in range(200):
+        make_venue(shifted(CENTRE, north_m=3000 + 10 * number, east_m=-2000))
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE meetups_venue")
+        # The test table is still small, so stop the planner from choosing a full scan.
+        cursor.execute("SET LOCAL enable_seqscan = off")
+    plan = spatial.venue_search_queryset(CENTRE, 300, ["cafe"]).explain()
+    assert "meetups_venue_location_geog_idx" in plan
