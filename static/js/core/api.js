@@ -6,7 +6,13 @@
  * ApiError whose message can be shown to the user as it is.
  */
 
-export class ApiError extends Error {}
+/** A failed API call. status is the HTTP status, or null when no answer came back. */
+export class ApiError extends Error {
+  constructor(message, status = null) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function errorMessage(data, status) {
   if (data && typeof data.detail === "string") return data.detail;
@@ -18,11 +24,14 @@ function errorMessage(data, status) {
   return `Something went wrong (error ${status}). Please try again.`;
 }
 
-/** An api() function that sends Django's CSRF token with every POST, PATCH and DELETE. */
-export function createApi(csrfToken) {
+/**
+ * An api() function that sends Django's CSRF token with every change. Pages
+ * that don't use the login session (a friend's live link) pass no token.
+ */
+export function createApi(csrfToken = null) {
   return async function api(url, { method = "GET", body } = {}) {
     const headers = { Accept: "application/json" };
-    if (method !== "GET") headers["X-CSRFToken"] = csrfToken;
+    if (method !== "GET" && csrfToken) headers["X-CSRFToken"] = csrfToken;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     let response;
@@ -44,9 +53,9 @@ export function createApi(csrfToken) {
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
     if (response.status === 403) {
-      throw new ApiError("Your session has ended. Reload the page and log in again.");
+      throw new ApiError("Your session has ended. Reload the page and log in again.", 403);
     }
-    if (!response.ok) throw new ApiError(errorMessage(data, response.status));
+    if (!response.ok) throw new ApiError(errorMessage(data, response.status), response.status);
     return data;
   };
 }

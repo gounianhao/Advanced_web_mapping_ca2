@@ -44,11 +44,12 @@ class MeetupGroupAdmin(DublinMapAdmin):
     list_display = ("name", "owner", "friend_count", "fairness_score", "updated_at")
     list_filter = ("owner",)
     search_fields = ("name", "owner__username")
-    readonly_fields = ("fairness_score", "created_at", "updated_at")
+    # The destination is chosen by the owner in the app.
+    readonly_fields = ("destination", "fairness_score", "created_at", "updated_at")
     inlines = [FriendInline]
     actions = ["recalculate"]
     fieldsets = [
-        (None, {"fields": ["name", "owner", "search_radius_m"]}),
+        (None, {"fields": ["name", "owner", "search_radius_m", "destination"]}),
         (
             "Calculated by PostGIS",
             {
@@ -80,7 +81,7 @@ class FriendAdmin(DublinMapAdmin):
     list_filter = ("group",)
     list_select_related = ("group",)
     search_fields = ("name", "place_name", "group__name")
-    readonly_fields = ("distance_m", "created_at")
+    readonly_fields = ("distance_m", "live_updated_at", "arrived_at", "created_at")
     fieldsets = [
         (None, {"fields": ["group", "name", "place_name", "location"]}),
         (
@@ -88,6 +89,14 @@ class FriendAdmin(DublinMapAdmin):
             {
                 "classes": ["collapse"],
                 "fields": ["line_to_meeting", "distance_m", "created_at"],
+            },
+        ),
+        (
+            "Live location",
+            {
+                "classes": ["collapse"],
+                "description": "Sent by the friend's phone from their private link.",
+                "fields": ["live_updated_at", "arrived_at"],
             },
         ),
     ]

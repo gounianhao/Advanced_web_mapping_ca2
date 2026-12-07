@@ -3,17 +3,20 @@ REST API views (controllers that return JSON instead of HTML pages).
 
 Venues are public. Groups, friends and address search need a logged-in user,
 and each user only ever sees their own groups (anyone else's give a 404).
+A friend's private live link (/api/live/<token>/) needs no login: the token is the key.
 Interactive documentation: /api/docs/
 """
 
 from django.conf import settings
 from django.db.models import Count
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, Throttled
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_gis.filters import InBBoxFilter
 
@@ -24,14 +27,18 @@ from .serializers import (
     FriendSerializer,
     GeocodeQuerySerializer,
     GeocodeResponseSerializer,
+    LivePositionSerializer,
+    LiveShareSerializer,
+    LiveStatusSerializer,
     MeetingResultSerializer,
     MeetupGroupDetailSerializer,
     MeetupGroupSerializer,
+    TrackingSerializer,
     VenueSearchQuerySerializer,
     VenueSearchSerializer,
     VenueSerializer,
 )
-from .services import geocoding, meeting
+from .services import geocoding, meeting, tracking
 
 DEFAULT_CATEGORIES = [Venue.Category.CAFE.value]
 
@@ -101,7 +108,11 @@ class MeetupGroupViewSet(viewsets.ModelViewSet):
             # Only reached while the API docs are generated; real requests
             # from anonymous users are refused before this point.
             return MeetupGroup.objects.none()
-        queryset = MeetupGroup.objects.filter(owner=user).annotate(friend_count=Count("friends"))
+        queryset = (
+            MeetupGroup.objects.filter(owner=user)
+            .select_related("destination")
+            .annotate(friend_count=Count("friends"))
+        )
         if self.action != "list":
             queryset = queryset.prefetch_related("friends")
         return queryset
@@ -113,6 +124,12 @@ class MeetupGroupViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        old_destination = serializer.instance.destination_id
+        group = serializer.save()
+        if group.destination_id != old_destination:
+            tracking.clear_arrivals(group)
 
     # --- helpers for the actions below --------------------------------------
     def _search_options(self, request, group):
@@ -178,6 +195,19 @@ class MeetupGroupViewSet(viewsets.ModelViewSet):
         search = meeting.search_fair_venues(group, radius, categories)
         return Response(FairVenueSearchSerializer(search, context=self.get_serializer_context()).data)
 
+    @extend_schema(responses={200: TrackingSerializer})
+    @action(detail=True, methods=["get"])
+    def tracking(self, request, pk=None):
+        """Where each friend who shares their location is now, and how far they have left to go."""
+        group = self.get_object()
+        friends = tracking.with_remaining_distance(group.friends.all())
+        result = {
+            "destination_venue": group.destination,
+            "arrival_radius_m": MeetupGroup.ARRIVAL_RADIUS_M,
+            "friends": friends,
+        }
+        return Response(TrackingSerializer(result, context=self.get_serializer_context()).data)
+
 
 # ---------------------------------------------------------------------------
 # Friends
@@ -219,6 +249,66 @@ class FriendViewSet(viewsets.ModelViewSet):
         meeting.refresh_meeting(friend.group)
         # Show the new line and distance in the response.
         friend.refresh_from_db(fields=["line_to_meeting", "distance_m"])
+
+
+# ---------------------------------------------------------------------------
+# Live location sharing (a friend's private link)
+# ---------------------------------------------------------------------------
+class LiveShareThrottle(ScopedRateThrottle):
+    """The "live" rate limit counted per link, so friends on the same Wi-Fi don't share one limit."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": view.kwargs["token"]}
+
+
+class LiveShareView(APIView):
+    """
+    A friend's private link. Their phone reads the plan (GET), sends its
+    position while they travel (PUT) and stops sharing (DELETE).
+
+    No login: the random token in the URL is the key. Without session
+    authentication there is also no CSRF check, so the link works the same
+    in a browser where the group's owner happens to be logged in.
+    """
+
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    # The per-address limit for visitors, plus the per-link "live" limit.
+    throttle_classes = [AnonRateThrottle, LiveShareThrottle]
+    throttle_scope = "live"
+
+    def get_friend(self, token):
+        friends = Friend.objects.select_related("group", "group__destination")
+        return get_object_or_404(tracking.with_remaining_distance(friends), share_token=token)
+
+    @extend_schema(responses={200: LiveShareSerializer, 404: OpenApiResponse(description="Unknown or ended link.")})
+    def get(self, request, token):
+        """The friend's name, the group's meeting point and destination, and their live state."""
+        return Response(LiveShareSerializer(self.get_friend(token)).data)
+
+    @extend_schema(
+        request=LivePositionSerializer,
+        responses={
+            200: LiveStatusSerializer,
+            400: OpenApiResponse(description="Not a point, or outside Greater Dublin."),
+            404: OpenApiResponse(description="Unknown or ended link."),
+        },
+    )
+    def put(self, request, token):
+        """Save the friend's current position and say whether they have arrived."""
+        friend = self.get_friend(token)
+        position = LivePositionSerializer(data=request.data)
+        position.is_valid(raise_exception=True)
+        status_now = tracking.record_position(
+            friend, position.validated_data["location"], position.validated_data["accuracy_m"],
+        )
+        return Response(LiveStatusSerializer(status_now).data)
+
+    @extend_schema(request=None, responses={204: None, 404: OpenApiResponse(description="Unknown or ended link.")})
+    def delete(self, request, token):
+        """Stop sharing: the live position is removed."""
+        tracking.stop_sharing(self.get_friend(token))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ---------------------------------------------------------------------------

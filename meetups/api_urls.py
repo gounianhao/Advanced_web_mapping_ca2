@@ -5,7 +5,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, routers
 from rest_framework.reverse import reverse
 
-from .api import FriendViewSet, GeocodeView, MeetupGroupViewSet, VenueViewSet
+from .api import FriendViewSet, GeocodeView, LiveShareView, MeetupGroupViewSet, VenueViewSet
 
 
 @extend_schema(exclude=True)
@@ -35,4 +35,5 @@ router.register("friends", FriendViewSet, basename="friend")
 
 urlpatterns = router.urls + [
     path("geocode/", GeocodeView.as_view(), name="geocode"),
+    path("live/<uuid:token>/", LiveShareView.as_view(), name="live"),
 ]

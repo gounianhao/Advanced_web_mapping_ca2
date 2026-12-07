@@ -227,6 +227,8 @@ REST_FRAMEWORK = {
         "anon": "120/min",
         "user": "300/min",
         "geocode": "30/min",
+        # Per private link. A phone sends a position at most every 5 seconds.
+        "live": "60/min",
     },
     # The client's address is in X-Forwarded-For. Locally there is one proxy
     # (Nginx); on the server Caddy sits in front of Nginx, so .env sets 2.

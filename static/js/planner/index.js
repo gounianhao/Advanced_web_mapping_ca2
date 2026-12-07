@@ -13,6 +13,7 @@
  *   render.js   drawing the group on the map and in the sidebar
  *   places.js   the "Places to meet" list and its numbered markers
  *   forms.js    the sidebar forms and controls, and picking on the map
+ *   live-tracking.js  the destination, share links and friends' live positions
  *   index.js    this file: messages, API calls and the start
  * A part calls another part's functions as planner.name(), when an event
  * happens, so the parts don't depend on the order they are created in.
@@ -22,6 +23,7 @@ import { createApi } from "../core/api.js";
 import { geoPoint } from "../core/base-map.js";
 import { SMALL_SCREEN } from "../core/dom.js";
 import { createForms } from "./forms.js";
+import { createLiveTracking } from "./live-tracking.js";
 import { addPlannerLayers, createRenderer } from "./render.js";
 import { createState, findElements, saveGroupId, savedGroupId } from "./state.js";
 
@@ -39,6 +41,7 @@ export function startPlanner(map, config, { venueLayer } = {}) {
   Object.assign(planner, createRenderer(planner));
   Object.assign(planner, createActions(planner));
   Object.assign(planner, createForms(planner));
+  Object.assign(planner, createLiveTracking(planner));
 
   const { els } = planner;
   els.radius.min = config.radius.min; // min and max first, or the value would be clamped

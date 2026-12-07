@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Meet Halfway finds a fair meeting point for a group of friends, with cafés nearby.">
   <title>{% block title %}Meet Halfway{% endblock %}</title>
+  {% block meta %}{% endblock %}
 
   {# Progressive Web App: lets phones and Chrome install the site as an app. #}
   <link rel="manifest" href="{% url 'pwa-manifest' %}">

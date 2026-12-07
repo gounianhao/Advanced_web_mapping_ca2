@@ -10,11 +10,12 @@ from django.conf import settings
 from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
 from django.views.generic import TemplateView
 
-from .models import MeetupGroup, Venue
+from .models import Friend, MeetupGroup, Venue
 
 
 class MapView(TemplateView):
@@ -44,8 +45,33 @@ class MapView(TemplateView):
                 "default": MeetupGroup._meta.get_field("search_radius_m").default,
             },
             "maxFriends": MeetupGroup.MAX_FRIENDS,
+            "arrivalRadius": MeetupGroup.ARRIVAL_RADIUS_M,
         }
         context["venue_categories"] = Venue.Category.choices
+        return context
+
+
+class LiveView(TemplateView):
+    """
+    A friend's private page for sharing their live location on the way to the
+    destination. No login: the token in the link is the key (404 if unknown).
+    """
+
+    template_name = "meetups/live.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        friend = get_object_or_404(
+            Friend.objects.select_related("group", "group__destination"), share_token=kwargs["token"],
+        )
+        group = friend.group
+        target = group.destination.location if group.destination else group.meeting_point
+        context["friend"] = friend
+        context["live_config"] = {
+            "apiUrl": reverse("api:live", args=[friend.share_token]),
+            "center": [target.y, target.x] if target else list(settings.MAP_DEFAULT_CENTER),
+            "zoom": 16 if target else settings.MAP_DEFAULT_ZOOM,
+        }
         return context
 
 

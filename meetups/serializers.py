@@ -1,13 +1,14 @@
 """Serializers: convert between model objects and JSON / GeoJSON for the REST API."""
 
-from django.contrib.gis.geos import Point
+from django.urls import reverse
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_gis.fields import GeometryField
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
 from .models import Friend, MeetupGroup, Venue
 from .services.fairness import fairness_label
-from .validators import in_service_area
+from .validators import clean_dublin_point
 
 # Decimal places kept in coordinates sent to the browser (6 is about 10 cm).
 PRECISION = 6
@@ -77,12 +78,17 @@ class FriendSerializer(serializers.ModelSerializer):
     location = GeometryField(precision=PRECISION)
     line_to_meeting = GeometryField(precision=PRECISION, read_only=True)
     distance_m = MetresField(allow_null=True)
+    share_url = serializers.SerializerMethodField(
+        help_text="The friend's private link for sharing their live location. Anyone with it can share as them."
+    )
+    live_location = GeometryField(precision=PRECISION, read_only=True)
 
     class Meta:
         model = Friend
         fields = ("id", "group", "name", "place_name", "location",
-                  "line_to_meeting", "distance_m", "created_at")
-        read_only_fields = ("created_at",)
+                  "line_to_meeting", "distance_m", "share_url", "live_location",
+                  "live_updated_at", "arrived_at", "created_at")
+        read_only_fields = ("live_updated_at", "arrived_at", "created_at")
         # "One name per group" is checked in validate(), which gives a clearer message.
         validators = []
 
@@ -97,21 +103,13 @@ class FriendSerializer(serializers.ModelSerializer):
             fields["group"].queryset = MeetupGroup.objects.none()
         return fields
 
+    def get_share_url(self, friend) -> str:
+        path = reverse("meetups:live", args=[friend.share_token])
+        request = self.context.get("request")
+        return request.build_absolute_uri(path) if request else path
+
     def validate_location(self, value):
-        if value.geom_type != "Point" or value.empty:
-            raise serializers.ValidationError(
-                'Send a GeoJSON Point, e.g. {"type": "Point", "coordinates": [-6.26, 53.35]}.'
-            )
-        if value.srid is None:
-            value.srid = 4326
-        elif value.srid != 4326:
-            value = value.transform(4326, clone=True)
-        if not in_service_area(value.x, value.y):
-            raise serializers.ValidationError(
-                "This place is outside the Greater Dublin area that Meet Halfway covers. "
-                "Coordinates go in [longitude, latitude] order."
-            )
-        return Point(value.x, value.y, srid=4326)  # drops any height value
+        return clean_dublin_point(value)
 
     def validate(self, attrs):
         friend = self.instance
@@ -139,11 +137,19 @@ class MeetupGroupSerializer(serializers.ModelSerializer):
     meeting_point = GeometryField(precision=PRECISION, read_only=True)
     hull = GeometryField(precision=PRECISION, read_only=True)
     fairness_label = serializers.SerializerMethodField()
+    destination = serializers.PrimaryKeyRelatedField(
+        queryset=Venue.objects.all(), allow_null=True, required=False,
+        help_text="Id of the venue the group will meet at, or null for none yet.",
+    )
+    # A method field rather than a nested VenueSerializer: the API docs
+    # generator can't describe a nested GeoJSON Feature in a request body.
+    destination_venue = serializers.SerializerMethodField()
 
     class Meta:
         model = MeetupGroup
         fields = ("id", "name", "search_radius_m", "friend_count", "meeting_point", "hull",
-                  "fairness_score", "fairness_label", "created_at", "updated_at")
+                  "fairness_score", "fairness_label", "destination", "destination_venue",
+                  "created_at", "updated_at")
         read_only_fields = ("fairness_score", "created_at", "updated_at")
 
     def get_friend_count(self, group) -> int:
@@ -153,6 +159,14 @@ class MeetupGroupSerializer(serializers.ModelSerializer):
     def get_fairness_label(self, group) -> str:
         return fairness_label(group.fairness_score)
 
+    @extend_schema_field({
+        "type": "object",
+        "nullable": True,
+        "description": "The chosen venue as a GeoJSON Feature (the same shape as /api/venues/), or null.",
+    })
+    def get_destination_venue(self, group):
+        return VenueSerializer(group.destination).data if group.destination else None
+
 
 class MeetupGroupDetailSerializer(MeetupGroupSerializer):
     """A group with all its friends."""
@@ -161,6 +175,69 @@ class MeetupGroupDetailSerializer(MeetupGroupSerializer):
 
     class Meta(MeetupGroupSerializer.Meta):
         fields = MeetupGroupSerializer.Meta.fields + ("friends",)
+
+
+# ---------------------------------------------------------------------------
+# Live location sharing
+# ---------------------------------------------------------------------------
+class LivePositionSerializer(serializers.Serializer):
+    """A position sent by a friend's phone while they share their location."""
+
+    location = GeometryField(help_text="GeoJSON Point, [longitude, latitude].")
+    accuracy_m = serializers.FloatField(
+        min_value=0, help_text="How accurate the GPS fix is, in metres (the browser reports it)."
+    )
+
+    def validate_location(self, value):
+        return clean_dublin_point(value)
+
+
+class LiveStatusSerializer(serializers.Serializer):
+    """The answer to a position: how far is left, and whether the friend has arrived."""
+
+    remaining_m = MetresField(allow_null=True, help_text="Straight-line distance to the destination.")
+    arrived = serializers.BooleanField()
+    arrived_at = serializers.DateTimeField(allow_null=True)
+
+
+class LiveShareSerializer(serializers.Serializer):
+    """What a friend's private link shows: their own name, the group's plan and their live state."""
+
+    friend = serializers.CharField(source="name")
+    group = serializers.CharField(source="group.name")
+    meeting_point = GeometryField(source="group.meeting_point", precision=PRECISION, allow_null=True)
+    destination_venue = VenueSerializer(source="group.destination", allow_null=True)
+    arrival_radius_m = serializers.SerializerMethodField()
+    sharing = serializers.SerializerMethodField()
+    remaining_m = MetresField(allow_null=True)
+    arrived = serializers.SerializerMethodField()
+    arrived_at = serializers.DateTimeField(allow_null=True)
+
+    def get_arrival_radius_m(self, friend) -> int:
+        return MeetupGroup.ARRIVAL_RADIUS_M
+
+    def get_sharing(self, friend) -> bool:
+        return friend.live_location is not None
+
+    def get_arrived(self, friend) -> bool:
+        return friend.arrived_at is not None
+
+
+class TrackedFriendSerializer(serializers.ModelSerializer):
+    """One friend on the owner's live map."""
+
+    live_location = GeometryField(precision=PRECISION, read_only=True)
+    remaining_m = MetresField(allow_null=True)
+
+    class Meta:
+        model = Friend
+        fields = ("id", "name", "live_location", "live_updated_at", "arrived_at", "remaining_m")
+
+
+class TrackingSerializer(serializers.Serializer):
+    destination_venue = VenueSerializer(allow_null=True)
+    arrival_radius_m = serializers.IntegerField()
+    friends = TrackedFriendSerializer(many=True)
 
 
 # ---------------------------------------------------------------------------

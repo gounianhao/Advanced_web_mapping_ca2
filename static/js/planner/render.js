@@ -16,7 +16,9 @@ const FRIEND_COLOURS = [
   "#283593", "#558b2f", "#d84315", "#00695c", "#5d4037", "#37474f", "#827717",
 ];
 const FAIRNESS_COLOURS = { Fair: "bg-success", OK: "bg-warning", Unfair: "bg-danger" };
-const colourOf = (index) => FRIEND_COLOURS[index % FRIEND_COLOURS.length];
+
+/** The colour of the friend at this position in the list (markers, lines, live dots). */
+export const friendColour = (index) => FRIEND_COLOURS[index % FRIEND_COLOURS.length];
 
 /** The layers the planner draws on, and the layer switcher in the top right corner. */
 export function addPlannerLayers(map, venueLayer) {
@@ -31,6 +33,8 @@ export function addPlannerLayers(map, venueLayer) {
     places: L.layerGroup().addTo(map),
     friends: L.layerGroup().addTo(map),
     meeting: L.layerGroup().addTo(map),
+    destination: L.layerGroup().addTo(map),
+    live: L.layerGroup().addTo(map),
   };
 
   const overlays = {
@@ -38,6 +42,7 @@ export function addPlannerLayers(map, venueLayer) {
     "Group area": layers.hull,
     "Search area": layers.searchArea,
     "Places to meet": layers.places,
+    "Live locations": layers.live,
   };
   if (venueLayer) overlays["All venues"] = venueLayer;
   L.control.layers(null, overlays, { position: "topright" }).addTo(map);
@@ -55,6 +60,7 @@ export function createRenderer(planner) {
     renderStats();
     renderPlaces(planner);
     updateGroupOption();
+    planner.renderLive();
   }
 
   function clearMap() {
@@ -77,7 +83,7 @@ export function createRenderer(planner) {
     layers.lines.clearLayers();
     friendMarkers.clear();
     friends.forEach((friend, index) => {
-      const colour = colourOf(index);
+      const colour = friendColour(index);
       const marker = friendMarker(friend, colour);
       marker.addTo(layers.friends);
       friendMarkers.set(friend.id, marker);
@@ -131,18 +137,27 @@ export function createRenderer(planner) {
     const item = el("li", "friend-item d-flex align-items-center gap-2 py-1");
 
     const dot = el("span", "friend-dot");
-    dot.style.backgroundColor = colourOf(index);
+    dot.style.backgroundColor = friendColour(index);
     dot.setAttribute("aria-hidden", "true");
 
     const show = el("button", "btn btn-link btn-sm p-0 text-start text-decoration-none text-body flex-grow-1");
     show.type = "button";
     show.title = `Show ${friend.name} on the map`;
     const details = [friend.place_name, formatDistance(friend.distance_m)].filter(Boolean).join(" · ");
-    show.append(el("span", "fw-semibold d-block", friend.name), el("span", "d-block text-body-secondary", details));
+    // Filled in by live-tracking.js once a destination is chosen.
+    const live = el("span", "live-state d-block text-body-secondary");
+    live.dataset.liveFor = friend.id;
+    show.append(el("span", "fw-semibold d-block", friend.name), el("span", "d-block text-body-secondary", details), live);
     show.addEventListener("click", () => {
       const marker = friendMarkers.get(friend.id);
       if (marker) flyToMarker(marker, 15);
     });
+
+    const share = el("button", "btn btn-sm btn-outline-primary border-0 text-nowrap");
+    share.type = "button";
+    share.title = `Send ${friend.name} a link to share their location`;
+    share.append(icon("bi-link-45deg me-1"), document.createTextNode("Share link"));
+    share.addEventListener("click", () => planner.shareLink(friend, share));
 
     const remove = el("button", "btn btn-sm btn-outline-danger border-0");
     remove.type = "button";
@@ -151,7 +166,7 @@ export function createRenderer(planner) {
     remove.append(icon("bi-x-lg"));
     remove.addEventListener("click", () => planner.removeFriend(friend));
 
-    item.append(dot, show, remove);
+    item.append(dot, show, share, remove);
     return item;
   }
 

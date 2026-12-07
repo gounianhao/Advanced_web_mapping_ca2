@@ -7,7 +7,7 @@
  */
 
 import { latLng } from "../core/base-map.js";
-import { el, formatDistance, plural } from "../core/dom.js";
+import { el, formatDistance, icon, plural } from "../core/dom.js";
 import { venuePopup } from "../map/venues-layer.js";
 
 export function renderPlaces(planner) {
@@ -35,8 +35,21 @@ export function renderPlaces(planner) {
   features.forEach((feature, index) => {
     const marker = placeMarker(feature, index + 1);
     marker.addTo(layers.places);
-    els.venueList.append(placeListItem(feature, () => planner.flyToMarker(marker, 17)));
+    const item = placeListItem(feature, () => planner.flyToMarker(marker, 17));
+    item.append(chooseButton(feature, state.group.destination === feature.id, planner));
+    els.venueList.append(item);
   });
+}
+
+/** "Choose" makes the place the group's destination; pressing "Chosen" again clears it. */
+function chooseButton(feature, chosen, planner) {
+  const button = el("button", `btn btn-sm ${chosen ? "btn-success" : "btn-outline-success"} py-0 px-2 needs-network`);
+  button.type = "button";
+  button.setAttribute("aria-pressed", String(chosen));
+  button.title = chosen ? "The group meets here. Press again to clear it." : `Meet at ${feature.properties.name}`;
+  button.append(icon(chosen ? "bi-flag-fill me-1" : "bi-flag me-1"), document.createTextNode(chosen ? "Chosen" : "Choose"));
+  button.addEventListener("click", () => planner.chooseDestination(feature.id));
+  return button;
 }
 
 function placeMarker(feature, number) {

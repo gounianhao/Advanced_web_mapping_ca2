@@ -6,6 +6,8 @@ used by GPS, GeoJSON and Leaflet. GeoDjango creates a GiST spatial index on
 every geometry column automatically.
 """
 
+import uuid
+
 from django.conf import settings
 from django.contrib.gis.db import models
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -42,6 +44,8 @@ class MeetupGroup(models.Model):
     MAX_FRIENDS = 15
     MIN_RADIUS_M = 50
     MAX_RADIUS_M = 2000
+    # A friend sharing their location counts as arrived within this distance of the destination.
+    ARRIVAL_RADIUS_M = 75
 
     name = models.CharField(max_length=100)
     owner = models.ForeignKey(
@@ -53,6 +57,11 @@ class MeetupGroup(models.Model):
         "search radius (m)",
         default=300,
         validators=[MinValueValidator(MIN_RADIUS_M), MaxValueValidator(MAX_RADIUS_M)],
+    )
+
+    # The place the owner has chosen to meet, from the venues near the meeting point.
+    destination = models.ForeignKey(
+        Venue, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )
 
     # Calculated from the friends' locations.
@@ -81,6 +90,13 @@ class Friend(models.Model):
     # Calculated: straight line to the meeting point and its length in metres.
     line_to_meeting = models.LineStringField(srid=4326, null=True, blank=True)
     distance_m = models.FloatField("distance (m)", null=True, blank=True)
+
+    # Live location sharing. The token is the secret part of the friend's
+    # private link (/live/<token>/), so they can share without an account.
+    share_token = models.UUIDField(unique=True, default=uuid.uuid4, editable=False)
+    live_location = models.PointField(srid=4326, null=True, blank=True)
+    live_updated_at = models.DateTimeField(null=True, blank=True)
+    arrived_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
