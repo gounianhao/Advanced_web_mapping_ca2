@@ -225,7 +225,7 @@ def test_geocode_returns_places_in_dublin_and_caches_them(api, monkeypatch):
         {"display_name": "Heuston Station, Dublin", "lat": "53.3464", "lon": "-6.2923", "type": "station"},
         {"display_name": "Somewhere in Cork", "lat": "51.8985", "lon": "-8.4756", "type": "city"},
     ])
-    monkeypatch.setattr("meetups.services.geocoding.requests.get", fake)
+    monkeypatch.setattr("meetups.services.osm_http.requests.get", fake)
 
     first = api.get("/api/geocode/", {"q": "Heuston Station"})
     second = api.get("/api/geocode/", {"q": "heuston   station"})
@@ -245,7 +245,7 @@ def test_geocode_query_must_be_at_least_3_characters(api):
 
 
 def test_geocode_reports_when_nominatim_is_down(api, monkeypatch):
-    monkeypatch.setattr("meetups.services.geocoding.requests.get",
+    monkeypatch.setattr("meetups.services.osm_http.requests.get",
                         FakeNominatim(error=requests.ConnectionError("no network")))
     response = api.get("/api/geocode/?q=Spire")
     assert response.status_code == 503

@@ -25,11 +25,15 @@ export function addPlannerLayers(map, venueLayer) {
   // The group area and the search circle sit below the lines and markers.
   map.createPane("areas");
   map.getPane("areas").style.zIndex = 350;
+  // Walking routes sit just above the straight lines (the overlay pane is 400).
+  map.createPane("routes");
+  map.getPane("routes").style.zIndex = 410;
 
   const layers = {
     hull: L.layerGroup().addTo(map),
     searchArea: L.layerGroup().addTo(map),
     lines: L.layerGroup().addTo(map),
+    routes: L.layerGroup().addTo(map),
     places: L.layerGroup().addTo(map),
     friends: L.layerGroup().addTo(map),
     meeting: L.layerGroup().addTo(map),
@@ -39,6 +43,7 @@ export function addPlannerLayers(map, venueLayer) {
 
   const overlays = {
     "Lines to the meeting point": layers.lines,
+    "Walking routes": layers.routes,
     "Group area": layers.hull,
     "Search area": layers.searchArea,
     "Places to meet": layers.places,
@@ -61,6 +66,7 @@ export function createRenderer(planner) {
     renderPlaces(planner);
     updateGroupOption();
     planner.renderLive();
+    planner.renderRoutes();
   }
 
   function clearMap() {
@@ -144,10 +150,12 @@ export function createRenderer(planner) {
     show.type = "button";
     show.title = `Show ${friend.name} on the map`;
     const details = [friend.place_name, formatDistance(friend.distance_m)].filter(Boolean).join(" · ");
-    // Filled in by live-tracking.js once a destination is chosen.
+    // Filled in by live-tracking.js and walking-routes.js once a destination is chosen.
+    const walk = el("span", "live-state d-block text-body-secondary");
+    walk.dataset.walkFor = friend.id;
     const live = el("span", "live-state d-block text-body-secondary");
     live.dataset.liveFor = friend.id;
-    show.append(el("span", "fw-semibold d-block", friend.name), el("span", "d-block text-body-secondary", details), live);
+    show.append(el("span", "fw-semibold d-block", friend.name), el("span", "d-block text-body-secondary", details), walk, live);
     show.addEventListener("click", () => {
       const marker = friendMarkers.get(friend.id);
       if (marker) flyToMarker(marker, 15);

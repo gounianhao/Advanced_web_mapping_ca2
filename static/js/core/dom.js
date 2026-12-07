@@ -33,6 +33,14 @@ export function formatDistance(metres) {
   return `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`;
 }
 
+/** A travel time: "12 min", "1 h 5 min". */
+export function formatDuration(seconds) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
+}
+
 export function formatArea(squareMetres) {
   if (squareMetres >= 10000) return `${(squareMetres / 1e6).toFixed(2)} km²`;
   return `${Math.round(squareMetres)} m²`;

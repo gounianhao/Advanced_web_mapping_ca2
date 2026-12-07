@@ -14,6 +14,7 @@
  *   places.js   the "Places to meet" list and its numbered markers
  *   forms.js    the sidebar forms and controls, and picking on the map
  *   live-tracking.js  the destination, share links and friends' live positions
+ *   walking-routes.js the walking route from each friend (OSRM), once a destination is chosen
  *   index.js    this file: messages, API calls and the start
  * A part calls another part's functions as planner.name(), when an event
  * happens, so the parts don't depend on the order they are created in.
@@ -24,6 +25,7 @@ import { geoPoint } from "../core/base-map.js";
 import { SMALL_SCREEN } from "../core/dom.js";
 import { createForms } from "./forms.js";
 import { createLiveTracking } from "./live-tracking.js";
+import { createWalkingRoutes } from "./walking-routes.js";
 import { addPlannerLayers, createRenderer } from "./render.js";
 import { createState, findElements, saveGroupId, savedGroupId } from "./state.js";
 
@@ -42,6 +44,7 @@ export function startPlanner(map, config, { venueLayer } = {}) {
   Object.assign(planner, createActions(planner));
   Object.assign(planner, createForms(planner));
   Object.assign(planner, createLiveTracking(planner));
+  Object.assign(planner, createWalkingRoutes(planner));
 
   const { els } = planner;
   els.radius.min = config.radius.min; // min and max first, or the value would be clamped

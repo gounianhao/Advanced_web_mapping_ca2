@@ -5,16 +5,19 @@
  * the phone's position with watchPosition and sends it to the private API
  * link: when the friend has moved 20 m or 30 seconds have passed, and never
  * more often than every 5 seconds. Within 75 m of the destination the server
- * marks them as arrived. No login: the token in the link is the key.
+ * marks them as arrived. While sharing, the walking route from where they
+ * are now is drawn too, asked again at most every 2 minutes.
+ * No login: the token in the link is the key.
  */
 
 import { createApi } from "../core/api.js";
 import { createBaseMap, geoPoint, latLng } from "../core/base-map.js";
-import { el, formatDistance, icon } from "../core/dom.js";
+import { el, formatDistance, formatDuration, icon } from "../core/dom.js";
 
 const MIN_GAP_MS = 5_000;       // never send more often than this
 const HEARTBEAT_MS = 30_000;    // send at least this often while sharing
 const MIN_MOVE_M = 20;          // ... or as soon as the friend has moved this far
+const ROUTE_EVERY_MS = 120_000; // ask for a new walking route at most this often
 
 const config = JSON.parse(document.getElementById("live-config").textContent);
 const api = createApi(); // no CSRF token: this page doesn't use the login session
@@ -26,6 +29,7 @@ const els = {
 };
 
 const map = createBaseMap("map", { center: config.center, zoom: config.zoom });
+const route = L.layerGroup().addTo(map);
 const me = L.layerGroup().addTo(map);
 
 let watchId = null;
@@ -35,6 +39,8 @@ let lastSent = null;    // the last position sent, with the time it was sent
 let sending = false;
 let arrived = false;
 let ended = false;
+let routeAskedAt = 0;
+let walkSeconds = null; // the walking time of the latest route
 const heartbeat = setInterval(maybeSend, MIN_GAP_MS);
 
 // ---------------------------------------------------------------------------
@@ -65,7 +71,8 @@ function showArrival(status) {
     arrived = true;
     showStatus("You've arrived. The group can see you're here.", "success");
   } else if (status.remaining_m !== null && status.remaining_m !== undefined) {
-    showStatus(`Sharing your location: ${formatDistance(status.remaining_m)} to go.`, "primary");
+    const walk = walkSeconds === null ? "" : `, about ${formatDuration(walkSeconds)} on foot`;
+    showStatus(`Sharing your location: ${formatDistance(status.remaining_m)} to go${walk}.`, "primary");
   } else {
     showStatus("Sharing your location.", "primary");
   }
@@ -153,12 +160,30 @@ async function maybeSend() {
     });
     lastSent = { ...position, at: now };
     showArrival(status);
+    if (!status.arrived) refreshRoute(status); // on the side: positions never wait for a route
   } catch (error) {
     if (error.status === 404) linkEnded();
     else if (error.status === 400) showStatus(`${error.message} Your position is sent again once you're back.`, "warning");
     else showStatus(`${error.message} Still trying.`, "warning");
   } finally {
     sending = false;
+  }
+}
+
+/** The walking route from the position just sent, at most every ROUTE_EVERY_MS. */
+async function refreshRoute(status) {
+  if (Date.now() - routeAskedAt < ROUTE_EVERY_MS) return;
+  routeAskedAt = Date.now();
+  try {
+    const feature = await api(`${config.apiUrl}route/`);
+    if (watchId === null) return; // stopped sharing meanwhile
+    route.clearLayers();
+    L.geoJSON(feature.geometry, { interactive: false, style: { color: "#0d6efd", weight: 5, opacity: 0.8 } }).addTo(route);
+    walkSeconds = feature.properties.duration_s;
+    if (!arrived) showArrival(status); // add "about 6 min on foot" to the message
+  } catch (error) {
+    // Routing is down or busy: sharing goes on without a route; try again later.
+    console.warn("No walking route:", error.message);
   }
 }
 
@@ -210,8 +235,11 @@ async function stopSharing() {
   stopWatching();
   showSharing(false);
   me.clearLayers();
+  route.clearLayers();
   latest = null;
   lastSent = null;
+  routeAskedAt = 0;
+  walkSeconds = null;
   try {
     await api(config.apiUrl, { method: "DELETE" });
     showStatus(arrived ? "You've arrived. Sharing has stopped." : "Not sharing your location.", arrived ? "success" : "secondary");

@@ -33,12 +33,13 @@ from .serializers import (
     MeetingResultSerializer,
     MeetupGroupDetailSerializer,
     MeetupGroupSerializer,
+    RouteSerializer,
     TrackingSerializer,
     VenueSearchQuerySerializer,
     VenueSearchSerializer,
     VenueSerializer,
 )
-from .services import geocoding, meeting, tracking
+from .services import geocoding, meeting, routing, tracking
 
 DEFAULT_CATEGORIES = [Venue.Category.CAFE.value]
 
@@ -52,11 +53,34 @@ class NotReady(APIException):
 
 
 class ServiceUnavailable(APIException):
-    """An outside service (the address search) didn't answer (503)."""
+    """An outside service (the address search or the routing service) didn't answer (503)."""
 
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_detail = "The address search isn't available right now. Try again later, or click the map instead."
     default_code = "service_unavailable"
+
+
+ROUTE_RESPONSES = {
+    200: RouteSerializer,
+    400: OpenApiResponse(description="The group has no meeting point or destination yet."),
+    429: OpenApiResponse(description="Too many route requests at the same moment."),
+    503: OpenApiResponse(description="The routing service could not be reached."),
+}
+
+
+def walking_route_response(start, group):
+    """The walking route from start to the group's destination (or meeting point) as a GeoJSON Feature."""
+    target = routing.route_target(group)
+    if target is None:
+        raise NotReady("Add at least two friends or choose a place to meet first.")
+    end, to = target
+    try:
+        route = routing.walking_route(start, end)
+    except routing.RoutingBusy as error:
+        raise Throttled(wait=1, detail="Too many route requests right now.") from error
+    except routing.RoutingError as error:
+        raise ServiceUnavailable("Walking routes aren't available right now.") from error
+    return Response(RouteSerializer({"route": route, "to": to}).data)
 
 
 # ---------------------------------------------------------------------------
@@ -228,7 +252,7 @@ class FriendViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user.is_authenticated:
             return Friend.objects.none()  # only while the API docs are generated
-        return Friend.objects.filter(group__owner=user).select_related("group")
+        return Friend.objects.filter(group__owner=user).select_related("group", "group__destination")
 
     def perform_create(self, serializer):
         friend = serializer.save()
@@ -249,6 +273,13 @@ class FriendViewSet(viewsets.ModelViewSet):
         meeting.refresh_meeting(friend.group)
         # Show the new line and distance in the response.
         friend.refresh_from_db(fields=["line_to_meeting", "distance_m"])
+
+    @extend_schema(responses=ROUTE_RESPONSES)
+    @action(detail=True, methods=["get"])
+    def route(self, request, pk=None):
+        """The walking route from the friend's starting place to the destination (or the meeting point)."""
+        friend = self.get_object()
+        return walking_route_response(friend.location, friend.group)
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +340,18 @@ class LiveShareView(APIView):
         """Stop sharing: the live position is removed."""
         tracking.stop_sharing(self.get_friend(token))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class LiveRouteView(LiveShareView):
+    """The walking route for a friend's private link: from where they are now, if they are sharing."""
+
+    http_method_names = ["get", "head", "options"]
+
+    @extend_schema(responses={**ROUTE_RESPONSES, 404: OpenApiResponse(description="Unknown or ended link.")})
+    def get(self, request, token):
+        """The walking route from the friend's live position (or starting place) to the destination."""
+        friend = self.get_friend(token)
+        return walking_route_response(friend.live_location or friend.location, friend.group)
 
 
 # ---------------------------------------------------------------------------

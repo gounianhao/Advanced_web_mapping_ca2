@@ -274,15 +274,23 @@ VENUE_FALLBACK_COUNT = 5
 
 
 # ---------------------------------------------------------------------------
-# Address search (OpenStreetMap Nominatim)
+# OpenStreetMap services: address search (Nominatim) and walking routes (OSRM)
 # ---------------------------------------------------------------------------
-NOMINATIM_URL = env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
-# Nominatim's usage policy asks every app to identify itself.
-NOMINATIM_USER_AGENT = env(
-    "NOMINATIM_USER_AGENT",
+# Both usage policies ask every app to identify itself.
+OSM_USER_AGENT = env(
+    "OSM_USER_AGENT",
     "MeetHalfway/2.0 (+https://github.com/gounianhao/Advanced_web_mapping_ca2)",
 )
+
+NOMINATIM_URL = env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 NOMINATIM_TIMEOUT_S = 8
 NOMINATIM_MIN_INTERVAL_S = 1          # at most one request per second for the whole app
 GEOCODE_CACHE_SECONDS = 60 * 60 * 24  # remember results for a day
 GEOCODE_RESULT_LIMIT = 5
+
+# The FOSSGIS OSRM server with the walking ("foot") profile. The profile is
+# chosen by the server path; OSRM's URL still says "driving" after it.
+ROUTING_URL = env("ROUTING_URL", "https://routing.openstreetmap.de/routed-foot/route/v1/driving")
+ROUTING_TIMEOUT_S = 8
+ROUTING_MIN_INTERVAL_S = 1          # at most one request per second for the whole app
+ROUTING_CACHE_SECONDS = 60 * 60 * 24  # remember routes for a day

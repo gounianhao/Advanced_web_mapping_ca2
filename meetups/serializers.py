@@ -241,6 +241,26 @@ class TrackingSerializer(serializers.Serializer):
 
 
 # ---------------------------------------------------------------------------
+# Walking routes
+# ---------------------------------------------------------------------------
+class RoutePropertiesSerializer(serializers.Serializer):
+    distance_m = serializers.FloatField(source="route.distance_m")
+    duration_s = serializers.FloatField(source="route.duration_s")
+    to = serializers.ChoiceField(choices=["destination", "meeting_point"])
+
+
+class RouteSerializer(serializers.Serializer):
+    """A walking route as a GeoJSON Feature: {"route": Route, "to": "destination" or "meeting_point"}."""
+
+    type = serializers.SerializerMethodField()
+    geometry = GeometryField(source="route.line", precision=PRECISION)
+    properties = RoutePropertiesSerializer(source="*")
+
+    def get_type(self, data) -> str:
+        return "Feature"
+
+
+# ---------------------------------------------------------------------------
 # Venue searches around a meeting point
 # ---------------------------------------------------------------------------
 class VenueSearchQuerySerializer(serializers.Serializer):

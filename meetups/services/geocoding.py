@@ -5,8 +5,8 @@ The browser never calls Nominatim itself. It calls GET /api/geocode/?q=...
 and this module forwards the search, which lets the app follow the Nominatim
 usage policy (https://operations.osmfoundation.org/policies/nominatim/):
 
-* every request sends a User-Agent that identifies the app;
-* the whole app makes at most one request per second;
+* every request sends a User-Agent that identifies the app (osm_http);
+* the whole app makes at most one request per second (osm_http);
 * results are cached, so a repeated search never reaches Nominatim;
 * the page only searches when the user presses Enter (no search-as-you-type).
 
@@ -14,16 +14,14 @@ Results are limited to the Greater Dublin service area.
 """
 
 import hashlib
-import time
 
-import requests
 from django.conf import settings
 from django.core.cache import cache
 
 from ..validators import in_service_area
+from . import osm_http
 
 RATE_LIMIT_KEY = "geocode:last-request"
-MAX_WAIT_S = 3  # how long a search waits for its turn before giving up
 
 
 class GeocodingError(Exception):
@@ -32,17 +30,6 @@ class GeocodingError(Exception):
 
 class GeocodingBusy(Exception):
     """Too many searches at the same moment; try again shortly."""
-
-
-def _wait_for_turn():
-    """Wait until the app may call Nominatim again (at most once per second)."""
-    deadline = time.monotonic() + MAX_WAIT_S
-    # cache.add only stores the key if it isn't there already, and the key
-    # expires after the interval, so only one request per interval gets through.
-    while not cache.add(RATE_LIMIT_KEY, True, timeout=settings.NOMINATIM_MIN_INTERVAL_S):
-        if time.monotonic() >= deadline:
-            raise GeocodingBusy
-        time.sleep(0.2)
 
 
 def _clean(place):
@@ -69,10 +56,9 @@ def search(query):
     if results is not None:
         return results
 
-    _wait_for_turn()
     min_lon, min_lat, max_lon, max_lat = settings.SERVICE_AREA_BBOX
     try:
-        response = requests.get(
+        places = osm_http.polite_get(
             settings.NOMINATIM_URL,
             params={
                 "q": query,
@@ -82,15 +68,13 @@ def search(query):
                 "viewbox": f"{min_lon},{max_lat},{max_lon},{min_lat}",  # left, top, right, bottom
                 "bounded": 1,  # only places inside the viewbox
             },
-            headers={
-                "User-Agent": settings.NOMINATIM_USER_AGENT,
-                "Accept-Language": "en",
-            },
-            timeout=settings.NOMINATIM_TIMEOUT_S,
+            rate_key=RATE_LIMIT_KEY,
+            min_interval_s=settings.NOMINATIM_MIN_INTERVAL_S,
+            timeout_s=settings.NOMINATIM_TIMEOUT_S,
         )
-        response.raise_for_status()
-        places = response.json()
-    except (requests.RequestException, ValueError) as error:
+    except osm_http.ServiceBusy as error:
+        raise GeocodingBusy from error
+    except osm_http.ServiceError as error:
         raise GeocodingError(str(error)) from error
 
     if not isinstance(places, list):
