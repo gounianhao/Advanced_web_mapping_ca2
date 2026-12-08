@@ -1,12 +1,15 @@
 """
 Live location sharing and the arrival geofence.
 
-A friend opens their private link (/live/<token>/) and shares their position
-while they travel to the destination the owner chose. Each position is
-measured against the destination on geography, in metres. Within
-ARRIVAL_RADIUS_M (75 m), with a GPS fix at least that accurate, the friend is
-marked as arrived. The arrival stays even if they walk off again; only a new
-destination resets it.
+A friend opens their private link (/live/<token>/) and shares their position.
+While they share, their point on the map is where their phone is: each fix
+accurate to MOVE_ACCURACY_M moves the friend there and the meeting point is
+worked out again, so the group is planned from where people really are.
+
+Once the owner has chosen a destination, each position is also measured
+against it on geography, in metres. Within ARRIVAL_RADIUS_M (75 m), with a GPS
+fix at least that accurate, the friend is marked as arrived. The arrival
+stays even if they walk off again; only a new destination resets it.
 """
 
 from dataclasses import dataclass
@@ -17,7 +20,16 @@ from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.utils import timezone
 
 from ..models import Friend, MeetupGroup
+from . import meeting
 from .expressions import AsGeography, geodesic_distance
+
+# A fix less accurate than this (e.g. from a phone mast) only updates the live
+# dot: it doesn't move the friend or the meeting point.
+MOVE_ACCURACY_M = 500
+# Moves smaller than this (about 10 m, in degrees) don't recalculate the
+# meeting point, so a phone standing still doesn't redo the work every few seconds.
+MOVE_TOLERANCE_DEG = 0.0001
+LIVE_PLACE_NAME = "Live location"
 
 
 @dataclass(frozen=True)
@@ -30,11 +42,20 @@ class LiveStatus:
 
 
 def record_position(friend, point, accuracy_m):
-    """Save the friend's live position and check it against the destination's 75 m circle."""
+    """Save the friend's live position, move them there, and check it against the destination."""
     now = timezone.now()
     friend.live_location = point
     friend.live_updated_at = now
-    friend.save(update_fields=["live_location", "live_updated_at"])
+    fields = ["live_location", "live_updated_at"]
+
+    moved = accuracy_m <= MOVE_ACCURACY_M and not friend.location.equals_exact(point, MOVE_TOLERANCE_DEG)
+    if moved:
+        friend.location = point
+        friend.place_name = LIVE_PLACE_NAME
+        fields += ["location", "place_name"]
+    friend.save(update_fields=fields)
+    if moved:
+        meeting.refresh_meeting(friend.group)
 
     destination = friend.group.destination
     if destination is None:
@@ -66,7 +87,7 @@ def record_position(friend, point, accuracy_m):
 
 
 def stop_sharing(friend):
-    """Forget the friend's live position (the arrival, if any, is kept)."""
+    """Forget the friend's live position. They stay where they last shared from; an arrival is kept."""
     friend.live_location = None
     friend.live_updated_at = None
     friend.save(update_fields=["live_location", "live_updated_at"])

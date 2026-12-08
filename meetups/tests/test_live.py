@@ -10,7 +10,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from meetups.models import Friend
 from meetups.services import meeting
 
-from .helpers import CENTRE, geojson, shifted
+from .helpers import CENTRE, geojson, metres_between, shifted
 
 pytestmark = pytest.mark.django_db
 
@@ -75,19 +75,47 @@ def test_tracking_is_only_for_the_owner(api, setup, other_user):
 
 # --- the friend's side: the private link ---------------------------------------------
 def test_live_position_is_saved_without_logging_in(setup):
-    group, _, friend = setup
-    start, meeting_point = friend.location, group.meeting_point
-
+    _, _, friend = setup
     response = send_position(friend, CENTRE)
     assert response.status_code == 200
     assert response.json()["arrived"] is False
     assert response.json()["remaining_m"] == pytest.approx(500, abs=5)
+    friend.refresh_from_db()
+    assert friend.live_location is not None
+
+
+def test_sharing_moves_the_friend_and_the_meeting_point(setup):
+    # The friends start 1 km west and 1 km east of CENTRE. The western one
+    # shares from CENTRE, so the middle moves to 500 m east of it.
+    group, _, friend = setup
+    assert send_position(friend, CENTRE).status_code == 200
+
+    friend.refresh_from_db()
+    group.refresh_from_db()
+    assert metres_between(friend.location, CENTRE) < 1
+    assert friend.place_name == "Live location"
+    assert friend.distance_m == pytest.approx(500, abs=5)
+    assert metres_between(group.meeting_point, shifted(CENTRE, east_m=500)) < 5
+
+
+def test_rough_fix_does_not_move_the_friend(setup):
+    group, _, friend = setup
+    start, meeting_point = friend.location, group.meeting_point
+    assert send_position(friend, CENTRE, accuracy_m=800).status_code == 200
 
     friend.refresh_from_db()
     group.refresh_from_db()
     assert friend.live_location is not None
     assert friend.location.equals_exact(start, 1e-9)
     assert group.meeting_point.equals_exact(meeting_point, 1e-9)
+
+
+def test_owner_sees_where_each_friend_is_now(api, setup):
+    group, _, friend = setup
+    assert send_position(friend, CENTRE).status_code == 200
+    data = api.get(f"/api/groups/{group.pk}/tracking/").json()
+    tracked = next(f for f in data["friends"] if f["id"] == friend.pk)
+    assert tracked["location"]["coordinates"] == pytest.approx([CENTRE.x, CENTRE.y], abs=1e-5)
 
 
 def test_arrival_is_detected_within_75_m_and_stays(setup):
@@ -132,6 +160,7 @@ def test_stop_sharing_clears_the_live_position(setup):
     assert APIClient().delete(live_url(friend)).status_code == 204
     friend.refresh_from_db()
     assert friend.live_location is None
+    assert metres_between(friend.location, CENTRE) < 1  # stays where they last shared from
 
 
 def test_live_link_works_in_a_browser_that_is_logged_in(setup, user):

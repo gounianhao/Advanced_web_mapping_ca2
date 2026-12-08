@@ -80,7 +80,7 @@ class MeetupGroup(models.Model):
 
 
 class Friend(models.Model):
-    """One person in a group and the place they are starting from."""
+    """One person in a group and where they are: the place they start from, or their live position while they share it."""
 
     group = models.ForeignKey(MeetupGroup, on_delete=models.CASCADE, related_name="friends")
     name = models.CharField(max_length=60)

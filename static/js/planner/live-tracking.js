@@ -2,10 +2,11 @@
  * Meet Halfway - destination and live locations (the group owner's side).
  *
  * The owner chooses one of the places to meet as the destination. Each friend
- * has a private link (Share link) that shares their position while they
- * travel. While a destination is set and this tab is visible, the planner
- * asks GET /api/groups/{id}/tracking/ every 10 seconds and draws each friend's
- * live position as a dot in their colour. A friend within 75 m of the
+ * has a private link (Share link) that shares their position. While a group is
+ * open and this tab is visible, the planner asks GET /api/groups/{id}/tracking/
+ * every 10 seconds. A friend who shares is moved by the server to where their
+ * phone is, so when a friend's location has changed the planner works the
+ * meeting point, lines and places out again. A friend within 75 m of the
  * destination is shown as arrived.
  */
 
@@ -15,6 +16,12 @@ import { friendColour } from "./render.js";
 
 const POLL_MS = 10_000;
 const STALE_MS = 5 * 60_000; // no new position for 5 minutes: shown in grey
+const DOT_MIN_GAP_M = 20;     // the live dot only shows when it is away from the friend's marker
+
+/** Whether two GeoJSON points are the same place (to about 10 cm). */
+function samePlace(a, b) {
+  return Math.abs(a.coordinates[0] - b.coordinates[0]) < 1e-6 && Math.abs(a.coordinates[1] - b.coordinates[1]) < 1e-6;
+}
 
 function timeAgo(iso) {
   const seconds = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -114,7 +121,10 @@ export function createLiveTracking(planner) {
     state.group.friends.forEach((friend, index) => {
       const live = liveOf(friend);
       const stale = live.live_updated_at && Date.now() - Date.parse(live.live_updated_at) > STALE_MS;
-      if (hasDestination && live.live_location) {
+      // A rough GPS fix doesn't move the friend, so their live dot can be away from their marker.
+      const away = live.live_location
+        && L.latLng(latLng(live.live_location)).distanceTo(L.latLng(latLng(friend.location))) > DOT_MIN_GAP_M;
+      if (hasDestination && away) {
         const dot = el("div", `live-dot${stale ? " is-stale" : ""}`);
         dot.style.backgroundColor = friendColour(index);
         L.marker(latLng(live.live_location), {
@@ -128,7 +138,7 @@ export function createLiveTracking(planner) {
 
       const line = els.friendList.querySelector(`[data-live-for="${friend.id}"]`);
       if (line) {
-        line.textContent = hasDestination ? statusText(live) : "";
+        line.textContent = hasDestination || live.live_location ? statusText(live) : "";
         line.classList.toggle("is-arrived", Boolean(live.arrived_at));
       }
     });
@@ -139,15 +149,14 @@ export function createLiveTracking(planner) {
     if (!live.live_location) return "Not sharing yet";
     const parts = [];
     if (live.remaining_m !== null && live.remaining_m !== undefined) parts.push(`${formatDistance(live.remaining_m)} to go`);
+    else parts.push("Sharing live");
     parts.push(timeAgo(live.live_updated_at));
     return parts.join(", ");
   }
 
   // ---- Polling -------------------------------------------------------------------
   function syncPolling() {
-    const wanted = state.group && state.group.destination_venue && document.visibilityState === "visible"
-      ? state.group.id
-      : null;
+    const wanted = state.group && document.visibilityState === "visible" ? state.group.id : null;
     if (wanted === pollingGroupId) return;
     clearInterval(timer);
     timer = null;
@@ -164,6 +173,12 @@ export function createLiveTracking(planner) {
       if (groupId !== pollingGroupId || !state.group || state.group.id !== groupId) return;
       state.tracking = { groupId, friends: new Map(data.friends.map((friend) => [friend.id, friend])) };
       drawLive();
+      // Someone who shares has moved: redo the meeting point, lines, fairness and places.
+      const moved = state.group.friends.some((friend) => {
+        const tracked = state.tracking.friends.get(friend.id);
+        return tracked && tracked.location && !samePlace(tracked.location, friend.location);
+      });
+      if (moved) planner.recalculate();
     } catch (error) {
       // Offline or the server is busy: keep the last positions and try again next time.
       console.warn("Could not update the live locations:", error.message);

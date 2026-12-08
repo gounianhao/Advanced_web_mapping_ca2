@@ -226,12 +226,13 @@ class LiveShareSerializer(serializers.Serializer):
 class TrackedFriendSerializer(serializers.ModelSerializer):
     """One friend on the owner's live map."""
 
+    location = GeometryField(precision=PRECISION, read_only=True)  # moves while they share
     live_location = GeometryField(precision=PRECISION, read_only=True)
     remaining_m = MetresField(allow_null=True)
 
     class Meta:
         model = Friend
-        fields = ("id", "name", "live_location", "live_updated_at", "arrived_at", "remaining_m")
+        fields = ("id", "name", "location", "live_location", "live_updated_at", "arrived_at", "remaining_m")
 
 
 class TrackingSerializer(serializers.Serializer):

@@ -24,10 +24,15 @@ export function createWalkingRoutes(planner) {
   let fetching = false;
   let pausedUntil = 0;
 
-  /** A route stays right while the friend's start and the destination are the same. */
+  /**
+   * A route is kept while the friend stays within about 100 m (3 decimals) of
+   * where it was fetched from and the destination is the same. A friend who
+   * shares their location moves every few seconds; this asks OSRM again only
+   * once they have walked about a block.
+   */
   function keyOf(friend, group) {
     const [lng, lat] = friend.location.coordinates;
-    return `${friend.id}:${lng.toFixed(5)},${lat.toFixed(5)}:${group.destination}`;
+    return `${friend.id}:${lng.toFixed(3)},${lat.toFixed(3)}:${group.destination}`;
   }
 
   const wanted = () => Boolean(state.group && state.group.destination_venue);
