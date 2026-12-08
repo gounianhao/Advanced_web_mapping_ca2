@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="ie.tudublin.meethalfway" version="2.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+    <name>Meet Halfway</name>
+    <description>
+        Find a fair place to meet in Dublin, see each friend's walking route and share live locations.
+    </description>
+    <author>Iulian Ursu</author>
+
+    <!-- The app opens the live site. Its pages, API and service worker all come from there. -->
+    <content src="https://meethalfway-ca2.swedencentral.cloudapp.azure.com/" />
+    <allow-navigation href="https://meethalfway-ca2.swedencentral.cloudapp.azure.com/*" />
+    <!-- Any other link (OpenStreetMap, venue websites) opens in the phone's browser. -->
+    <allow-intent href="https://*/*" />
+    <!-- Shown when the site can't be reached (see www/error.html). -->
+    <preference name="ErrorUrl" value="error.html" />
+
+    <preference name="AndroidWindowSplashScreenAnimatedIcon" value="res/icon.png" />
+    <preference name="AndroidWindowSplashScreenBackground" value="#212529" />
+    <icon src="res/icon.png" />
+</widget>

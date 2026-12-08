@@ -1,0 +1,24 @@
+{
+  "name": "ie.tudublin.meethalfway",
+  "displayName": "Meet Halfway",
+  "version": "2.0.0",
+  "description": "Meet Halfway as an Android app: a Cordova shell around the live site.",
+  "author": "Iulian Ursu",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "cordova": "^13.0.0",
+    "cordova-android": "^15.1.0",
+    "cordova-plugin-geolocation": "^5.0.0"
+  },
+  "cordova": {
+    "platforms": [
+      "android"
+    ],
+    "plugins": {
+      "cordova-plugin-geolocation": {
+        "GPS_REQUIRED": "true"
+      }
+    }
+  },
+  "private": true
+}
