@@ -19,8 +19,8 @@
   {# On phones this panel sits above the map; on large screens it is a column beside it. #}
   <aside class="app-sidebar live-panel" aria-labelledby="live-title">
     <div class="d-flex flex-column gap-3 p-3">
-      <div>
-        <h1 id="live-title" class="h5 mb-1">Hi {{ friend.name }}</h1>
+      <div class="live-hello">
+        <h1 id="live-title" class="h4 mb-1"><i class="bi bi-geo-alt-fill text-primary" aria-hidden="true"></i> Hi {{ friend.name }}</h1>
         <p class="small text-body-secondary mb-0">
           You're meeting <strong>{{ friend.group.name }}</strong>. Share your location while you travel
           and the group sees when you arrive.
@@ -33,11 +33,11 @@
         Not sharing your location.
       </div>
 
-      <div class="d-flex flex-wrap gap-2">
-        <button id="start-sharing" class="btn btn-primary needs-network" type="button">
+      <div class="d-grid gap-2">
+        <button id="start-sharing" class="btn btn-primary btn-lg needs-network" type="button">
           <i class="bi bi-broadcast" aria-hidden="true"></i> Start sharing
         </button>
-        <button id="stop-sharing" class="btn btn-outline-secondary" type="button" hidden>
+        <button id="stop-sharing" class="btn btn-outline-secondary btn-lg" type="button" hidden>
           <i class="bi bi-stop-circle" aria-hidden="true"></i> Stop sharing
         </button>
       </div>

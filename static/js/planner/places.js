@@ -7,7 +7,7 @@
  */
 
 import { latLng } from "../core/base-map.js";
-import { el, formatDistance, icon, plural } from "../core/dom.js";
+import { el, formatCuisine, formatDistance, icon, plural } from "../core/dom.js";
 import { venuePopup } from "../map/venues-layer.js";
 
 export function renderPlaces(planner) {
@@ -83,7 +83,7 @@ function placeListItem(feature, showOnMap) {
   button.type = "button";
   const facts = [formatDistance(props.distance_m)];
   if (props.fairness_score !== undefined) facts.push(`fairness ${Math.round(props.fairness_score)}`);
-  if (props.cuisine) facts.push(props.cuisine);
+  if (props.cuisine) facts.push(formatCuisine(props.cuisine));
   button.append(el("span", "fw-semibold d-block", props.name), el("span", "text-body-secondary", facts.join(" · ")));
   button.addEventListener("click", showOnMap);
   item.append(button);

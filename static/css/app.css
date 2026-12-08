@@ -342,3 +342,328 @@ html.is-offline .needs-network {
     border-bottom: 1px solid var(--bs-border-color);
   }
 }
+
+/* ===========================================================================
+ * Visual refresh (CA2): softer cards in the sidebar, rounder controls and a
+ * brand mark. Only looks change here; every id and class the JavaScript
+ * uses stays the same.
+ * ======================================================================== */
+:root {
+  --mh-ink: #111827;          /* navbar and meeting point */
+  --mh-panel: #f3f4f6;        /* sidebar background behind the cards */
+  --mh-card-border: rgba(17, 24, 39, 0.08);
+  --mh-card-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 1px 3px rgba(17, 24, 39, 0.06);
+  --mh-radius: 0.75rem;
+  --bs-border-radius: 0.5rem;
+  --bs-border-radius-sm: 0.4rem;
+  --bs-border-radius-lg: 0.75rem;
+}
+
+/* ---- Navbar ------------------------------------------------------------- */
+.app-navbar {
+  background: linear-gradient(90deg, #111827, #1f2937) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 1030;
+}
+
+.app-navbar .navbar-brand {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background-color: #ffc107;
+  color: var(--mh-ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.app-navbar .btn {
+  border-radius: 999px;
+  padding-inline: 0.85rem;
+}
+
+/* ---- Sidebar: each section is a card ------------------------------------ */
+#sidebar .offcanvas-body,
+.live-panel {
+  background-color: var(--mh-panel);
+}
+
+@media (min-width: 992px) {
+  .app-sidebar {
+    flex-basis: 25rem;
+    background-color: var(--mh-panel);
+    border-right-color: var(--mh-card-border);
+  }
+}
+
+.app-sidebar section {
+  padding: 0.9rem 1rem;
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--mh-card-border);
+  border-radius: var(--mh-radius);
+  box-shadow: var(--mh-card-shadow);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.section-title .bi {
+  font-size: 0.9rem;
+  color: var(--bs-primary);
+}
+
+.sidebar-credit {
+  padding-inline: 0.25rem;
+}
+
+#app-alert {
+  border-radius: var(--mh-radius);
+}
+
+/* ---- Forms and buttons in the sidebar ----------------------------------- */
+#friend-form {
+  background-color: var(--mh-panel) !important;
+  border-color: var(--mh-card-border) !important;
+  border-radius: 0.6rem !important;
+}
+
+.app-sidebar .form-control,
+.app-sidebar .form-select {
+  border-color: #d1d5db;
+}
+
+.app-sidebar .form-control:focus,
+.app-sidebar .form-select:focus {
+  border-color: #86b7fe;
+}
+
+/* ---- Friend list ---------------------------------------------------------- */
+#friend-list {
+  margin-inline: -0.4rem;
+}
+
+.friend-item {
+  padding: 0.35rem 0.4rem !important;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease;
+}
+
+.friend-item + .friend-item {
+  margin-top: 0.15rem;
+}
+
+.friend-item:hover {
+  background-color: #f3f4f6;
+}
+
+.friend-dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+/* "Share link": a soft pill instead of a plain link button. */
+.friend-item .btn-outline-primary {
+  border-radius: 999px;
+  background-color: rgba(13, 110, 253, 0.08);
+  font-size: 0.75rem;
+}
+
+.friend-item .btn-outline-primary:hover {
+  background-color: var(--bs-primary);
+  color: #fff;
+}
+
+.friend-item .btn-outline-danger {
+  border-radius: 999px;
+}
+
+/* ---- Fairness meter --------------------------------------------------------- */
+#fairness-meter {
+  height: 0.6rem;
+  border-radius: 999px;
+  background-color: #e5e7eb;
+}
+
+#fairness-bar {
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+#fairness-text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Places to meet ------------------------------------------------------- */
+#venue-list {
+  gap: 0.35rem;
+}
+
+#venue-list .list-group-item {
+  border: 1px solid var(--mh-card-border);
+  border-radius: 0.55rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#venue-list .list-group-item + .list-group-item {
+  border-top-width: 1px;
+}
+
+#venue-list .list-group-item:hover {
+  background-color: #f9fafb;
+  border-color: rgba(13, 110, 253, 0.25);
+}
+
+#venue-list .list-group-item::before {
+  font-weight: 700;
+  color: #6b7280;
+}
+
+/* The chosen place stands out. */
+#venue-list .list-group-item:has(.btn-success) {
+  background-color: #ecfdf3;
+  border-color: rgba(25, 135, 84, 0.45);
+}
+
+#venue-list .btn-success,
+#venue-list .btn-outline-success {
+  border-radius: 999px;
+  align-self: center;
+}
+
+.btn-group .btn-check + .btn {
+  font-weight: 500;
+}
+
+/* ---- Map controls and popups ---------------------------------------------- */
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+  overflow: hidden;
+  border: none !important;
+  border-radius: 0.6rem !important;
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.18) !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  color: var(--mh-ink);
+}
+
+.leaflet-touch .leaflet-control-layers,
+.leaflet-control-layers {
+  border: none !important;
+  border-radius: 0.6rem !important;
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.18) !important;
+}
+
+.leaflet-control-layers-expanded {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: var(--mh-radius);
+  box-shadow: 0 6px 24px rgba(17, 24, 39, 0.2);
+}
+
+.leaflet-popup-content {
+  margin: 0.8rem 1rem;
+}
+
+.leaflet-tooltip {
+  border: none;
+  border-radius: 0.4rem;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.2);
+  font-weight: 500;
+}
+
+.leaflet-control-attribution {
+  border-top-left-radius: 0.4rem;
+}
+
+.map-hint {
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.18);
+}
+
+/* ---- Offline banner -------------------------------------------------------- */
+.offline-banner {
+  font-weight: 500;
+}
+
+/* ---- Log in and register ------------------------------------------------- */
+.auth-page {
+  background:
+    radial-gradient(60rem 30rem at 10% -10%, rgba(13, 110, 253, 0.12), transparent 60%),
+    radial-gradient(50rem 30rem at 110% 110%, rgba(255, 193, 7, 0.16), transparent 60%),
+    var(--mh-panel);
+}
+
+.auth-card {
+  border: 1px solid var(--mh-card-border);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(17, 24, 39, 0.08);
+}
+
+.auth-mark {
+  display: block;
+  margin-bottom: 1rem;
+  border-radius: 0.9rem;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18);
+}
+
+.auth-card .btn-primary {
+  padding-block: 0.6rem;
+  font-weight: 600;
+}
+
+/* ---- The friend's live page ------------------------------------------------ */
+.live-panel > div > * {
+  margin-bottom: 0;
+}
+
+.live-hello,
+#live-destination {
+  padding: 0.9rem 1rem;
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--mh-card-border);
+  border-radius: var(--mh-radius);
+  box-shadow: var(--mh-card-shadow);
+}
+
+#live-destination:empty {
+  display: none;
+}
+
+#live-status {
+  border-radius: var(--mh-radius);
+  font-weight: 500;
+}
+
+.live-panel .btn-lg {
+  border-radius: 999px;
+  font-weight: 600;
+}

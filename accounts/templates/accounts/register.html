@@ -2,14 +2,17 @@
 
 {% block title %}Register · Meet Halfway{% endblock %}
 
+{% load static %}
 {% block content %}
-<div class="app-scroll">
+<div class="app-scroll auth-page">
 <div class="container py-5">
   <div class="row justify-content-center">
     <div class="col-sm-10 col-md-7 col-lg-5 col-xl-4">
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <h1 class="h4 mb-3">Create an account</h1>
+      <div class="card auth-card">
+        <div class="card-body p-4 p-sm-5">
+          <img class="auth-mark" src="{% static 'icons/icon.svg' %}" width="56" height="56" alt="">
+          <h1 class="h4 mb-1">Create an account</h1>
+          <p class="small text-body-secondary mb-4">Find a fair place to meet your friends in Dublin.</p>
           <form method="post" novalidate>
             {% csrf_token %}
             {% include "includes/form_fields.html" %}

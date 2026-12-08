@@ -51,7 +51,7 @@
 
           {# ---- Group ---- #}
           <section aria-labelledby="group-title">
-            <h2 id="group-title" class="h6 text-uppercase text-body-secondary mb-2">Group</h2>
+            <h2 id="group-title" class="section-title"><i class="bi bi-people" aria-hidden="true"></i> Group</h2>
             <div id="group-picker" class="input-group input-group-sm d-none">
               <label class="visually-hidden" for="group-select">Choose a group</label>
               <select id="group-select" class="form-select"></select>
@@ -73,8 +73,9 @@
           <div id="group-panel" class="d-flex flex-column gap-3 d-none">
             {# ---- Friends ---- #}
             <section aria-labelledby="friends-title">
-              <h2 id="friends-title" class="h6 text-uppercase text-body-secondary mb-2">
-                Friends <span id="friend-count" class="badge rounded-pill text-bg-secondary"></span>
+              <h2 id="friends-title" class="section-title">
+                <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Friends
+                <span id="friend-count" class="badge rounded-pill text-bg-secondary"></span>
               </h2>
               <ul id="friend-list" class="list-unstyled small mb-2"></ul>
               <p id="friends-empty" class="small text-body-secondary mb-2">
@@ -110,8 +111,8 @@
 
             {# ---- Meeting point and fairness ---- #}
             <section aria-labelledby="result-title">
-              <h2 id="result-title" class="h6 text-uppercase text-body-secondary mb-2">
-                Meeting point
+              <h2 id="result-title" class="section-title">
+                <i class="bi bi-star" aria-hidden="true"></i> Meeting point
                 <span id="busy" class="spinner-border spinner-border-sm text-secondary ms-1 d-none" role="status">
                   <span class="visually-hidden">Updating…</span>
                 </span>
@@ -129,7 +130,7 @@
 
             {# ---- Places to meet ---- #}
             <section aria-labelledby="places-title">
-              <h2 id="places-title" class="h6 text-uppercase text-body-secondary mb-2">Places to meet</h2>
+              <h2 id="places-title" class="section-title"><i class="bi bi-cup-hot" aria-hidden="true"></i> Places to meet</h2>
               <div class="row g-2 small align-items-end">
                 <div class="col-7">
                   <label for="radius" class="form-label mb-0">
@@ -159,7 +160,7 @@
           </div>
         {% else %}
           <section aria-labelledby="how-title">
-            <h2 id="how-title" class="h6 text-uppercase text-body-secondary mb-2">How it works</h2>
+            <h2 id="how-title" class="section-title"><i class="bi bi-lightbulb" aria-hidden="true"></i> How it works</h2>
             <ol class="small mb-3 ps-3">
               <li>Add where each friend is.</li>
               <li>Meet Halfway finds the middle point of the group.</li>
@@ -174,7 +175,7 @@
 
         {# ---- Legend ---- #}
         <section aria-labelledby="legend-title">
-          <h2 id="legend-title" class="h6 text-uppercase text-body-secondary mb-2">On the map</h2>
+          <h2 id="legend-title" class="section-title"><i class="bi bi-map" aria-hidden="true"></i> On the map</h2>
           <ul class="list-unstyled small mb-2 map-legend">
             {% if user.is_authenticated %}
               <li><span class="legend-friend" aria-hidden="true">A</span> Friend (drag to move)</li>
@@ -189,7 +190,7 @@
           <p id="venue-status" class="small text-body-secondary mb-0" aria-live="polite">Loading venues…</p>
         </section>
 
-        <p class="small text-body-secondary mt-auto mb-0">
+        <p class="small text-body-secondary mt-auto mb-0 sidebar-credit">
           Venue data and addresses © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
         </p>
       </div>

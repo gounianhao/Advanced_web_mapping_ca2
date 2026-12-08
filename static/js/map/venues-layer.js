@@ -6,6 +6,8 @@
  * groups nearby markers into clusters when zoomed out.
  */
 
+import { formatCuisine } from "../core/dom.js";
+
 /** Add the venue layer to the map. Returns the cluster group, for the layer switcher. */
 export function addVenueLayer(map, { url, statusElement }) {
   // Marker colours come from the CSS variables, so the map and the legend always match.
@@ -103,7 +105,7 @@ export function venuePopup(props) {
 
   const kind = document.createElement("div");
   kind.className = "text-body-secondary";
-  kind.textContent = props.cuisine ? `${props.category_label} · ${props.cuisine}` : props.category_label;
+  kind.textContent = props.cuisine ? `${props.category_label} · ${formatCuisine(props.cuisine)}` : props.category_label;
   box.append(kind);
 
   for (const [icon, text] of [["bi-geo-alt", props.address], ["bi-clock", props.opening_hours]]) {

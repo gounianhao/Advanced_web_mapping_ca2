@@ -41,6 +41,11 @@ export function formatDuration(seconds) {
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
 }
 
+/** An OpenStreetMap cuisine tag for people: "coffee_shop;cake" -> "coffee shop, cake". */
+export function formatCuisine(tag) {
+  return tag ? tag.replaceAll("_", " ").replaceAll(";", ", ") : "";
+}
+
 export function formatArea(squareMetres) {
   if (squareMetres >= 10000) return `${(squareMetres / 1e6).toFixed(2)} km²`;
   return `${Math.round(squareMetres)} m²`;
