@@ -22,7 +22,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v4
         with:
@@ -30,7 +30,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -45,7 +45,17 @@ jobs:
 
       - run: npm ci
       - run: npx cordova prepare android --no-telemetry
-      - run: npx cordova build android --debug --no-telemetry
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          npx cordova build android --debug --no-telemetry 2>&1 | tee build.log
+
+      # Build logs need a GitHub login; put the end of a failed build in the run summary.
+      - name: Show why the build failed
+        if: failure()
+        run: |
+          message=$(grep -v '^[[:space:]]*$' build.log | tail -60 | python3 -c "import sys; print(sys.stdin.read().replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))")
+          echo "::error title=Cordova build failed::${message}"
 
       - uses: actions/upload-artifact@v4
         with:
